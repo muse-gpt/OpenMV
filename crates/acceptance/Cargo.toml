@@ -1,0 +1,19 @@
+[package]
+name = "openmv-acceptance"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish = false
+description = "OpenMV acceptance: song analysis, tempo detection and music delivery regressions owned by this product"
+
+[dev-dependencies]
+media-audio = { workspace = true }
+media-render = { workspace = true, default-features = false, features = ["sfx-export"] }
+media-synthesis = { workspace = true }
+media-codec = { workspace = true }
+media-types = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }

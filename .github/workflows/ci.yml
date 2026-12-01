@@ -48,6 +48,11 @@ jobs:
         run: |
           pnpm install
           pnpm run build
+      # Song analysis, tempo and section detection plus music delivery
+      # regressions that used to run inside boost.rs.
+      - name: Run acceptance regressions
+        working-directory: OpenMV
+        run: cargo test -p openmv-acceptance
       - name: Verify one rendered MV
         working-directory: OpenMV
         run: node packages/open-mv/dist/cli/main.js verify films/beat-mv.ts --json
