@@ -12,8 +12,8 @@ importers:
         specifier: ^22.20.4
         version: 22.20.5
       '@wae/open-cut':
-        specifier: link:../OpenCut/packages/open-cut
-        version: link:../OpenCut/packages/open-cut
+        specifier: link:../OpenCut/projects/packages/open-cut
+        version: link:../OpenCut/projects/packages/open-cut
       '@wae/open-mv':
         specifier: link:./packages/open-mv
         version: link:packages/open-mv
@@ -27,8 +27,8 @@ importers:
         specifier: ^0.0.6
         version: 0.0.6
       '@wae/open-cut':
-        specifier: link:../../../OpenCut/packages/open-cut
-        version: link:../../../OpenCut/packages/open-cut
+        specifier: link:../../../OpenCut/projects/packages/open-cut
+        version: link:../../../OpenCut/projects/packages/open-cut
     devDependencies:
       '@types/node':
         specifier: ^22.20.4

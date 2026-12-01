@@ -45,7 +45,7 @@
     },
     "dependencies": {
         "@wae/commander": "^0.0.6",
-        "@wae/open-cut": "link:../../../OpenCut/packages/open-cut"
+        "@wae/open-cut": "link:../../../OpenCut/projects/packages/open-cut"
     },
     "devDependencies": {
         "@types/node": "^22.20.4",
