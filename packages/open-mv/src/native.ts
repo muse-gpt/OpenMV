@@ -7,8 +7,6 @@
  */
 import { createRequire } from 'node:module';
 import os from 'node:os';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 
@@ -39,9 +37,7 @@ const PLATFORM_PACKAGE = '@wae/open-mv-win32-x64';
 
 function candidates(): string[] {
     const override = process.env.OPEN_MV_NATIVE;
-    const here = path.dirname(fileURLToPath(import.meta.url));
-    const local = path.resolve(here, '..', '..', 'open-mv-win32-x64');
-    const packages = [PLATFORM_PACKAGE, local];
+    const packages = [PLATFORM_PACKAGE];
     return override ? [override, ...packages] : packages;
 }
 
