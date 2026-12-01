@@ -38,6 +38,13 @@ jobs:
             OpenCut/pnpm-lock.yaml
             OpenMV/pnpm-lock.yaml
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: acceptance
+          workspaces: |
+            OpenCut -> target
+            OpenMV -> target
+          cache-on-failure: true
       - name: Build the engine
         working-directory: OpenCut
         run: |
