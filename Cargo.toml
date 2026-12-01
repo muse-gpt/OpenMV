@@ -19,11 +19,11 @@ wae = { git = "https://github.com/doki-land/wae-framework.git", rev = "66f5d003f
 # Song analysis and the shared error contract live in the neutral media tree.
 # The revision is pinned to a full 40-character commit so this repo resolves
 # exactly one upstream source.
-media-audio = { git = "https://github.com/oovm/boost.rs.git", rev = "fc1619cb3a0454875439667952fdadf74bdc7048" }
-media-types = { git = "https://github.com/oovm/boost.rs.git", rev = "fc1619cb3a0454875439667952fdadf74bdc7048" }
-media-render = { git = "https://github.com/oovm/boost.rs.git", rev = "fc1619cb3a0454875439667952fdadf74bdc7048", default-features = false, features = ["sfx-export"] }
-media-synthesis = { git = "https://github.com/oovm/boost.rs.git", rev = "fc1619cb3a0454875439667952fdadf74bdc7048" }
-media-codec = { git = "https://github.com/oovm/boost.rs.git", rev = "fc1619cb3a0454875439667952fdadf74bdc7048" }
+media-audio = { git = "https://github.com/oovm/boost.rs.git", rev = "2e74530d5e6ccdae0c3c9cbb1e42dad945714eaf" }
+media-types = { git = "https://github.com/oovm/boost.rs.git", rev = "2e74530d5e6ccdae0c3c9cbb1e42dad945714eaf" }
+media-render = { git = "https://github.com/oovm/boost.rs.git", rev = "2e74530d5e6ccdae0c3c9cbb1e42dad945714eaf", default-features = false, features = ["sfx-export"] }
+media-synthesis = { git = "https://github.com/oovm/boost.rs.git", rev = "2e74530d5e6ccdae0c3c9cbb1e42dad945714eaf" }
+media-codec = { git = "https://github.com/oovm/boost.rs.git", rev = "2e74530d5e6ccdae0c3c9cbb1e42dad945714eaf" }
 
 [profile.release]
 lto = true
