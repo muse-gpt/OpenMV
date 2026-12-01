@@ -23,8 +23,8 @@
     },
     "devDependencies": {
         "@types/node": "^22.20.4",
-        "@wae/open-cut": "link:../OpenCut/projects/packages/open-cut",
-        "@wae/open-mv": "link:./packages/open-mv",
+        "@wae/open-cut": "workspace:*",
+        "@wae/open-mv": "workspace:*",
         "typescript": "^5.9.2"
     }
 }

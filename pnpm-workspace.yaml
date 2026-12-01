@@ -1,2 +1,7 @@
 packages:
     - 'packages/*'
+    # The engine is a sibling checkout during local development and a sibling
+    # checkout directory in CI. Both are workspace members, so the dependency
+    # is resolved by pnpm instead of a filesystem link.
+    - '../OpenCut/projects/packages/*'
+    - 'OpenCut/projects/packages/*'
