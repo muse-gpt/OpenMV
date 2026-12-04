@@ -88,8 +88,10 @@ export interface LyricMvOptions {
     hits?: boolean;
     /** Synthesized vocal; omitted means picture and BGM only. */
     voice?: LyricVoiceInput | null;
-    /** Fill the film with a drum-groove preset at `tempoBpm`. */
+    /** Fill the film with drum-groove segments at `tempoBpm`. */
     drums?: string | null;
+    /** Optional transition into each lyric scene, in beats. */
+    transitionBeats?: number;
     /** Grain strength, 0 disables it. */
     grain?: number;
 }
@@ -136,10 +138,13 @@ export function lyricMv(options: LyricMvOptions): Film {
     for (const [index, line] of options.lines.entries()) {
         const style = line.style ? textStyleById(line.style) : defaultStyle;
         const duration = Math.max(0.35, grid.secondsOf(line.beats ?? 4));
-        lineStarts.push(cursor);
+        const transitionSeconds = index > 0 && options.transitionBeats !== undefined ? grid.secondsOf(options.transitionBeats) : 0;
+        const start = cursor - transitionSeconds;
+        lineStarts.push(start);
         film.scene({
             id: `line-${index}`,
             duration,
+            transition: transitionSeconds > 0 ? { kind: 'crossfade', duration: transitionSeconds } : undefined,
             background: paletteBackground(palette),
             camera: cameraOf(camera),
             items: [
@@ -162,7 +167,7 @@ export function lyricMv(options: LyricMvOptions): Film {
                 ...(grainStrength > 0 ? [grain({ at: 0, dur: duration, strength: grainStrength, density: 14000 })] : []),
             ],
         });
-        cursor += duration;
+        cursor = start + duration;
     }
 
     const sfx: Array<{ at: number; kind: 'tick' | 'impact'; volume: number }> = options.hits
@@ -179,13 +184,7 @@ export function lyricMv(options: LyricMvOptions): Film {
         ...(drums
             ? {
                   patterns: [
-                      {
-                          at: 0,
-                          preset: drums,
-                          bpm,
-                          bars: Math.min(32, Math.max(1, Math.ceil(cursor / grid.barSeconds))),
-                          volume: 0.7,
-                      },
+                      ...drumSegments(drums, bpm, cursor, grid.barSeconds, 0.7),
                   ],
               }
             : {}),
@@ -208,6 +207,17 @@ export function lyricMv(options: LyricMvOptions): Film {
     });
 
     return film;
+}
+
+/** Split a long song into contracted pattern placements of at most 32 bars. */
+export function drumSegments(preset: string, bpm: number, duration: number, barSeconds: number, volume: number) {
+    const totalBars = Math.max(1, Math.ceil(duration / barSeconds));
+    const segments = [];
+    for (let first = 0; first < totalBars; first += 32) {
+        const bars = Math.min(32, totalBars - first);
+        segments.push({ at: first * barSeconds, preset, bpm, bars, volume });
+    }
+    return segments;
 }
 
 function cameraOf(camera: MvCamera) {

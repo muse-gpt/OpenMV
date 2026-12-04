@@ -16,7 +16,7 @@ import { Film, colorToken, glow, grain, text } from '@wae/open-cut';
 import type { ItemInput } from '@wae/open-cut';
 
 import { cameraById, paletteBackground, paletteById, paletteDesign, textStyleById } from './presets.js';
-import { beatGrid } from './mv.js';
+import { beatGrid, drumSegments } from './mv.js';
 import type { BeatGrid } from './mv.js';
 import type { SongProfile, SongSection } from './song.js';
 import type { LyricVoiceInput } from './mv.js';
@@ -121,6 +121,8 @@ export interface CompileOptions {
     /** Fill the film with a drum-groove preset at the song BPM. */
     drums?: string | null;
     voice?: LyricVoiceInput | null;
+    /** Optional crossfade length in seconds; zero/undefined means hard cuts. */
+    transitionSeconds?: number;
 }
 
 /** Compiles the script into a Film; picture, mixing and encoding belong to the OpenCut engine. */
@@ -130,8 +132,9 @@ export function compileSongMv(plan: SongMvPlan, options: CompileOptions = {}): F
     const grainStrength = options.grain ?? 0.06;
     const film = new Film({ width: plan.width, height: plan.height, fps: plan.fps }).design(paletteDesign(palette));
 
-    for (const shot of plan.shots) {
+    for (const [shotIndex, shot] of plan.shots.entries()) {
         const duration = Math.max(0.2, shot.end - shot.start);
+        const transitionSeconds = shotIndex > 0 ? Math.min(options.transitionSeconds ?? 0, duration) : 0;
         const style = textStyleById(shot.textStyle);
         const lineDuration = shot.lines.length > 0 ? duration / shot.lines.length : duration;
         const items: ItemInput[] = [];
@@ -164,6 +167,7 @@ export function compileSongMv(plan: SongMvPlan, options: CompileOptions = {}): F
             // partial re-render points at.
             id: shot.section.id,
             duration,
+            transition: transitionSeconds > 0 ? { kind: 'crossfade', duration: transitionSeconds } : undefined,
             background: paletteBackground(palette),
             camera: cameraOf(shot.camera),
             items,
@@ -194,15 +198,7 @@ export function compileSongMv(plan: SongMvPlan, options: CompileOptions = {}): F
         sfx,
         ...(drums
             ? {
-                  patterns: [
-                      {
-                          at: 0,
-                          preset: drums,
-                          bpm: plan.song.bpm,
-                          bars: Math.min(32, Math.max(1, Math.ceil(plan.song.durationSeconds / grid.barSeconds))),
-                          volume: 0.75,
-                      },
-                  ],
+                  patterns: drumSegments(drums, plan.song.bpm, plan.song.durationSeconds, grid.barSeconds, 0.75),
               }
             : {}),
         ...(voice
