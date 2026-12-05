@@ -41,6 +41,23 @@ open-mv version
 - `--transition` overlaps shots without moving later section starts. Lyric
   lines wait until their authored downbeat, and gaps between corrected
   sections are held by the outgoing shot instead of being deleted.
+- `--lines lyrics.txt` keeps the original plain-text behavior: non-empty,
+  non-comment lines are distributed across section durations. The same option
+  accepts `.lrc` files for exact vocal timing:
+
+  ```lrc
+  [ti:song title]
+  [00:00.50]first line
+  [00:02.25][00:18.00]repeated line
+  ```
+
+  LRC timestamps are absolute song-clock seconds, metadata tags and enhanced
+  word tags are handled, and repeated timestamps create separate lines. Each
+  line stays until the next timestamp (or its explicit `end` in a reviewed
+  plan). Timed lines are assigned to the section containing their start;
+  invalid ordering, out-of-section times and mixed timed/untimed input fail
+  explicitly. The saved `plan.json` preserves `at`/`end`, so rendering from a
+  reviewed plan does not redistribute the lyrics.
 - `--media media.json` binds real video or images by section id or shot index:
 
   ```json

@@ -25,6 +25,10 @@ export interface SongLineInput {
     text: string;
     /** Lyric-style id overriding this line. */
     style?: string;
+    /** Absolute song-clock start in seconds (LRC or reviewed timing). */
+    at?: number;
+    /** Absolute song-clock end in seconds; otherwise the next line start or section end. */
+    end?: number;
 }
 
 /** Optional real footage behind one song section. */
@@ -100,16 +104,54 @@ export function planSongMv(options: SongMvOptions): SongMvPlan {
     }
 
     const lines: SongLineInput[] = (options.lines ?? []).map((line) =>
-        typeof line === 'string' ? { text: line } : { text: line.text, style: line.style },
+        typeof line === 'string' ? { text: line } : { text: line.text, style: line.style, at: line.at, end: line.end },
     );
+    for (const [index, line] of lines.entries()) {
+        if (line.at !== undefined && (!Number.isFinite(line.at) || line.at < 0)) {
+            throw new Error(`planSongMv: lyric ${index + 1} start must be a non-negative finite number`);
+        }
+        if (line.end !== undefined && (!Number.isFinite(line.end) || line.end <= (line.at ?? 0))) {
+            throw new Error(`planSongMv: lyric ${index + 1} end must be greater than its start`);
+        }
+    }
     const sections = options.song.sections;
+    const timed = lines.filter((line): line is SongLineInput & { at: number } => line.at !== undefined);
+    if (timed.length > 0 && timed.length !== lines.length) {
+        throw new Error('planSongMv: either every lyric line needs an absolute `at`, or none should have one');
+    }
+    if (timed.length > 0) {
+        for (let index = 1; index < timed.length; index++) {
+            if (timed[index]!.at < timed[index - 1]!.at) {
+                throw new Error('planSongMv: timed lyric lines must be in ascending order');
+            }
+        }
+        const lastSection = sections[sections.length - 1]!;
+        for (const line of timed) {
+            if (line.at < sections[0]!.start || line.at >= lastSection.end) {
+                throw new Error(`planSongMv: timed lyric at ${line.at}s is outside all song sections`);
+            }
+        }
+    }
     const counts = allocate(lines.length, sections.map((section) => Math.max(0.5, section.end - section.start)));
 
     let cursor = 0;
     const shots: SongShot[] = sections.map((section, index) => {
-        const count = counts[index] ?? 0;
-        const assigned = lines.slice(cursor, cursor + count);
-        cursor += count;
+        let assigned: SongLineInput[];
+        if (timed.length > 0) {
+            assigned = timed
+                .map((line, lineIndex) => ({ line, lineIndex }))
+                .filter(({ line }) => line.at >= section.start && line.at < section.end)
+                .map(({ line, lineIndex }) => {
+                    const next = timed[lineIndex + 1];
+                    const end = Math.min(line.end ?? next?.at ?? section.end, section.end);
+                    return { ...line, end: Math.max(line.at + 0.05, end) };
+                });
+        }
+        else {
+            const count = counts[index] ?? 0;
+            assigned = lines.slice(cursor, cursor + count);
+            cursor += count;
+        }
         const style = textStyleFor(section, textStyle);
         const media = options.media?.[section.id] ?? options.media?.[String(index)];
         return {
@@ -239,10 +281,15 @@ export function compileSongMv(plan: SongMvPlan, options: CompileOptions = {}): F
         }
         shot.lines.forEach((line, index) => {
             const styleOfLine = line.style ? textStyleById(line.style) : style;
+            // Timed lyrics use absolute song-clock positions. The scene lead
+            // only compensates for a transition overlap; it must not move the
+            // lyric away from its reviewed timestamp.
+            const at = line.at === undefined ? lead + index * lineDuration : lead + line.at - start / fps;
+            const dur = line.end === undefined || line.at === undefined ? lineDuration : line.end - line.at;
             items.push(
                 text({
-                    at: lead + index * lineDuration,
-                    dur: lineDuration,
+                    at,
+                    dur: Math.max(1 / fps, dur),
                     content: line.text,
                     y: 0.5,
                     size: styleOfLine.size,

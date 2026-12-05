@@ -8,6 +8,7 @@ import { analyzeWav, compileSongMv, planSongMv, withShotMedia } from '../../inde
 import type { SongMvPlan } from '../../index.js';
 import { withSections } from '../sections.js';
 import { readMediaMap } from '../media-map.js';
+import { readLyrics } from '../lyrics.js';
 
 /** The render report both modes print. */
 export interface RenderStats {
@@ -97,7 +98,7 @@ export function renderFromSong(songPath: string, out: string, options: Record<st
     const size = parseSize(options.size);
     const plan = planSongMv({
         song,
-        lines: typeof options.lines === 'string' ? readLines(options.lines) : [],
+        lines: typeof options.lines === 'string' ? readLyrics(options.lines) : [],
         palette: text(options.palette),
         camera: text(options.camera),
         textStyle: text(options.style),
@@ -187,11 +188,4 @@ function parseSize(value: unknown): { width: number; height: number } | undefine
     return { width: Number(match[1]), height: Number(match[2]) };
 }
 
-/** Reads lyric lines: one per line, blanks and `#` comments ignored. */
-function readLines(path: string): string[] {
-    return readFileSync(resolve(path), 'utf8')
-        .split(/\r?\n/)
-        .map((line) => line.trim())
-        .filter((line) => line.length > 0 && !line.startsWith('#'));
-}
 

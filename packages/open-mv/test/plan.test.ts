@@ -7,6 +7,7 @@ import test from 'node:test';
 import { compileSongMv, lyricMv, planSongMv, withShotMedia } from '../dist/index.js';
 import { readProfile } from '../dist/cli/sections.js';
 import { readMediaMap } from '../dist/cli/media-map.js';
+import { parseLyrics } from '../dist/cli/lyrics.js';
 import type { SongProfile, SongSection } from '../dist/index.js';
 
 function profile(src?: string): SongProfile {
@@ -194,6 +195,68 @@ test('invalid media assignments fail before rendering', () => {
 
     const reverse = withShotMedia(planned, { a: { src: 'clip.mp4', speed: -1 } });
     assert.throws(() => compileSongMv(reverse, {}), /media speed/);
+});
+
+test('timed lyrics keep their absolute song positions and durations', () => {
+    const planned = planSongMv({
+        song: profile(),
+        fps: 30,
+        width: 320,
+        height: 180,
+        lines: [
+            { text: 'early', at: 0.5 },
+            { text: 'verse two', at: 2.25, end: 3.0 },
+            { text: 'chorus entry', at: 4.5 },
+        ],
+    });
+    assert.deepEqual(planned.shots[0]?.lines.map((line) => line.text), ['early', 'verse two']);
+    assert.deepEqual(planned.shots[1]?.lines.map((line) => line.text), ['chorus entry']);
+    assert.equal(planned.shots[0]?.lines[0]?.end, 2.25, 'next timestamp ends the previous line');
+
+    const project = compileSongMv(planned, { hits: false, grain: 0 }).toProject();
+    const first = project.scenes[0]?.items?.find((item) => item.kind === 'text' && item.content === 'early');
+    const second = project.scenes[0]?.items?.find((item) => item.kind === 'text' && item.content === 'verse two');
+    const chorus = project.scenes[1]?.items?.find((item) => item.kind === 'text' && item.content === 'chorus entry');
+    assert.equal(first?.at, 15);
+    assert.equal(first?.dur, Math.round(1.75 * 30));
+    assert.equal(second?.at, 68);
+    assert.equal(second?.dur, 23);
+    assert.equal(chorus?.at, 15, 'section-relative position plus transition lead lands at 4.5s globally');
+});
+
+test('invalid or mixed timed lyric contracts fail explicitly', () => {
+    const song = profile();
+    assert.throws(
+        () => planSongMv({ song, lines: [{ text: 'timed', at: 1 }, { text: 'plain' }] }),
+        /every lyric line/,
+    );
+    assert.throws(
+        () => planSongMv({ song, lines: [{ text: 'late', at: 13 }] }),
+        /outside all song sections/,
+    );
+    assert.throws(
+        () => planSongMv({ song, lines: [{ text: 'bad', at: 3, end: 2 }] }),
+        /end must be greater/,
+    );
+});
+
+test('LRC parsing supports metadata, fractions and repeated timestamps', () => {
+    const lyrics = parseLyrics(`
+[ti:test]
+[ar:demo]
+[00:01.25]first <00:01.50>words
+[00:04]second
+[00:08.50][00:12.20]repeat
+# comment
+`);
+    assert.deepEqual(lyrics, [
+        { text: 'first words', at: 1.25 },
+        { text: 'second', at: 4 },
+        { text: 'repeat', at: 8.5 },
+        { text: 'repeat', at: 12.2 },
+    ]);
+    assert.deepEqual(parseLyrics('one\n two '), [{ text: 'one' }, { text: 'two' }]);
+    assert.throws(() => parseLyrics('[00:61.00]bad'), /invalid LRC/);
 });
 
 test('a title transition does not delay or truncate the first lyric', () => {
