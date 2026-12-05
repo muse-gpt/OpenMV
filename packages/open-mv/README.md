@@ -16,10 +16,10 @@ song.wav → analyze (tempo, sections) → plan (shots, camera, lyric style) →
 
 ```bash
 open-mv analyze <song.wav> [--out profile.json] [--json]
-open-mv plan    <song.wav> [--lines lines.txt] [--sections sections.json] [--profile profile.json] [--out plan.json] [--json]
+open-mv plan    <song.wav> [--lines lines.txt] [--sections sections.json] [--media media.json] [--profile profile.json] [--out plan.json] [--json]
 open-mv render  <film.ts> --out out.mp4 [--json]
-open-mv render  --song <song.wav> --out out.mp4 [--lines lines.txt] [--transition 0.5] [--json]
-open-mv render  --plan <plan.json> --out out.mp4 [--song-volume 1] [--song-offset 0] [--no-song] [--json]
+open-mv render  --song <song.wav> --out out.mp4 [--lines lines.txt] [--media media.json] [--transition 0.5] [--json]
+open-mv render  --plan <plan.json> --out out.mp4 [--media media.json] [--song-volume 1] [--song-offset 0] [--no-song] [--json]
 open-mv verify  [--song <song.wav> | --plan <plan.json>] [--json]
 open-mv presets [--json]
 open-mv version
@@ -41,6 +41,18 @@ open-mv version
 - `--transition` overlaps shots without moving later section starts. Lyric
   lines wait until their authored downbeat, and gaps between corrected
   sections are held by the outgoing shot instead of being deleted.
+- `--media media.json` binds real video or images by section id or shot index:
+
+  ```json
+  {
+    "verse": "footage/verse.mp4",
+    "chorus": { "src": "footage/chorus.mp4", "srcIn": 12.5, "fit": "cover", "opacity": 0.9 },
+    "2": { "src": "images/outro.png", "fit": "contain" }
+  }
+  ```
+
+  Relative source paths resolve from the map file. `srcIn` is seconds, `fit`
+  defaults to `cover`, and the footage sits behind the lyric text.
 - `verify` renders to a temporary file and runs the OpenCut delivery gate:
   frame count, duration, audio level, clipping and scene spans.
 

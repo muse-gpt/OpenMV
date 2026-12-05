@@ -7,6 +7,7 @@ import { planSongMv } from '../../plan.js';
 import { analyzeWav } from '../../song.js';
 import type { SongProfile } from '../../index.js';
 import { readProfile, withSections } from '../sections.js';
+import { readMediaMap } from '../media-map.js';
 
 /**
  * Plans the storyboard script from a song without rendering.
@@ -27,6 +28,7 @@ export function registerPlanCommand(cli: Cli): void {
         .option('--profile <file>', 'cli.opt.profile')
         .option('--lines <file>', 'cli.opt.lines')
         .option('--sections <file>', 'cli.opt.sections')
+        .option('--media <file>', 'cli.opt.media')
         .option('--palette <id>', 'cli.opt.palette')
         .option('--camera <id>', 'cli.opt.camera')
         .option('--style <id>', 'cli.opt.style')
@@ -65,6 +67,7 @@ export function registerPlanCommand(cli: Cli): void {
                     palette: text(options.palette),
                     camera: text(options.camera),
                     textStyle: text(options.style),
+                    media: typeof options.media === 'string' ? readMediaMap(options.media) : undefined,
                     fps: number(options.fps),
                     width: size?.width,
                     height: size?.height,

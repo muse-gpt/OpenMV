@@ -4,8 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { compileSongMv, lyricMv, planSongMv } from '../dist/index.js';
+import { compileSongMv, lyricMv, planSongMv, withShotMedia } from '../dist/index.js';
 import { readProfile } from '../dist/cli/sections.js';
+import { readMediaMap } from '../dist/cli/media-map.js';
 import type { SongProfile, SongSection } from '../dist/index.js';
 
 function profile(src?: string): SongProfile {
@@ -136,6 +137,53 @@ test('a lyric title reserves its full duration before the first downbeat', () =>
     assert.equal(project.scenes[1]?.start, 30);
     assert.equal(project.scenes[1]?.items?.[0]?.at, 0);
     assert.deepEqual(project.audio?.sfx?.map((sfx) => sfx.at), [0, 30, 90]);
+});
+
+test('shot media compiles to full-frame video behind lyrics with a source offset', () => {
+    const planned = planSongMv({
+        song: profile(),
+        fps: 30,
+        width: 320,
+        height: 180,
+        media: { b: { src: 'clip.mp4', srcIn: 3.5, fit: 'cover', opacity: 0.8 } },
+        lines: ['one', 'two', 'three'],
+    });
+    const project = compileSongMv(planned, { hits: false, grain: 0 }).toProject();
+    const shot = project.scenes[1];
+    const media = shot?.items?.[0];
+
+    assert.equal(media?.kind, 'video');
+    assert.equal(media?.src, 'clip.mp4');
+    assert.equal(media?.srcIn, 105);
+    assert.equal(media?.w, 1);
+    assert.equal(media?.h, 1);
+    assert.equal(media?.fit, 'cover');
+    assert.equal(media?.opacity, 0.8);
+    assert.equal(media?.at, 0);
+    assert.ok(shot?.items?.some((item) => item.kind === 'text'));
+});
+
+test('media maps resolve relative sources and overlay a reviewed plan', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'open-mv-media-'));
+    const mapPath = join(dir, 'media.json');
+    writeFileSync(mapPath, `${JSON.stringify({ b: 'footage/clip.mov', 2: { src: 'still.png', opacity: 0.5 } })}\n`);
+
+    const map = readMediaMap(mapPath);
+    assert.equal(map.b?.src, join(dir, 'footage/clip.mov'));
+    const planned = plan(profile());
+    const overlaid = withShotMedia(planned, map);
+    assert.equal(overlaid.shots[1]?.media?.src, map.b?.src);
+    assert.equal(overlaid.shots[2]?.media?.src, map['2']?.src);
+
+    const imageProject = compileSongMv(overlaid, { hits: false }).toProject();
+    assert.equal(imageProject.scenes[2]?.items?.[0]?.kind, 'image');
+    assert.equal(imageProject.scenes[2]?.items?.[0]?.opacity, 0.5);
+});
+
+test('invalid media assignments fail before rendering', () => {
+    const planned = plan(profile());
+    const invalid = withShotMedia(planned, { a: { src: 'clip.mp4', opacity: 2 } });
+    assert.throws(() => compileSongMv(invalid, {}), /media opacity/);
 });
 
 test('stored analysis profiles preserve the original song path', () => {

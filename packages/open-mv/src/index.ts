@@ -26,8 +26,8 @@ export type { BeatGrid, LyricLineInput, LyricMvOptions, LyricVoiceInput } from '
 export { analyzeWav } from './song.js';
 export type { SectionKind, SongProfile, SongSection } from './song.js';
 
-export { compileSongMv, planGrid, planSongMv } from './plan.js';
-export type { CompileOptions, SongLineInput, SongMvOptions, SongMvPlan, SongShot } from './plan.js';
+export { compileSongMv, planGrid, planSongMv, withShotMedia } from './plan.js';
+export type { CompileOptions, ShotMedia, SongLineInput, SongMvOptions, SongMvPlan, SongShot } from './plan.js';
 
 import { native } from './native.js';
 

@@ -23,6 +23,7 @@ export function registerVerifyCommand(cli: Cli): void {
         .option('--plan <file>', 'cli.opt.plan')
         .option('--lines <file>', 'cli.opt.lines')
         .option('--sections <file>', 'cli.opt.sections')
+        .option('--media <file>', 'cli.opt.media')
         .option('--palette <id>', 'cli.opt.palette')
         .option('--camera <id>', 'cli.opt.camera')
         .option('--style <id>', 'cli.opt.style')

@@ -4,9 +4,10 @@ import { pathToFileURL } from 'node:url';
 
 import type { Cli } from '@wae/commander';
 
-import { analyzeWav, compileSongMv, planSongMv } from '../../index.js';
+import { analyzeWav, compileSongMv, planSongMv, withShotMedia } from '../../index.js';
 import type { SongMvPlan } from '../../index.js';
 import { withSections } from '../sections.js';
+import { readMediaMap } from '../media-map.js';
 
 /** The render report both modes print. */
 export interface RenderStats {
@@ -37,6 +38,7 @@ export function registerRenderCommand(cli: Cli): void {
         .option('--plan <file>', 'cli.opt.plan')
         .option('--lines <file>', 'cli.opt.lines')
         .option('--sections <file>', 'cli.opt.sections')
+        .option('--media <file>', 'cli.opt.media')
         .option('--palette <id>', 'cli.opt.palette')
         .option('--camera <id>', 'cli.opt.camera')
         .option('--style <id>', 'cli.opt.style')
@@ -99,6 +101,7 @@ export function renderFromSong(songPath: string, out: string, options: Record<st
         palette: text(options.palette),
         camera: text(options.camera),
         textStyle: text(options.style),
+        media: typeof options.media === 'string' ? readMediaMap(options.media) : undefined,
         fps: number(options.fps),
         width: size?.width,
         height: size?.height,
@@ -122,7 +125,8 @@ export function renderFromPlan(path: string, out: string, options: Record<string
     if (!(raw.fps > 0) || !(raw.width > 0) || !(raw.height > 0)) {
         throw new Error(`${path} must declare a positive fps, width and height`);
     }
-    const film = compileSongMv(raw, {
+    const withMedia = typeof options.media === 'string' ? withShotMedia(raw, readMediaMap(options.media)) : raw;
+    const film = compileSongMv(withMedia, {
         drums: typeof options.drums === 'string' ? options.drums : null,
         transitionSeconds: numberOption(options.transition, '--transition'),
         songVolume: options['no-song'] === true ? null : numberOption(options['song-volume'], '--song-volume'),

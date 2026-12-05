@@ -12,7 +12,7 @@
  * artifact: reviewing it does not require re-listening to the song, and a song
  * structure change does not require rewriting picture code.
  */
-import { Film, colorToken, glow, grain, text } from '@wae/open-cut';
+import { Film, colorToken, glow, grain, image, text, video } from '@wae/open-cut';
 import type { ItemInput } from '@wae/open-cut';
 
 import { cameraById, paletteBackground, paletteById, paletteDesign, textStyleById } from './presets.js';
@@ -27,6 +27,19 @@ export interface SongLineInput {
     style?: string;
 }
 
+/** Optional real footage behind one song section. */
+export interface ShotMedia {
+    /** Video or image path consumed by OpenCut. */
+    src: string;
+    /** Source playback offset in seconds (video only). */
+    srcIn?: number;
+    fit?: 'cover' | 'contain' | 'stretch';
+    opacity?: number;
+    radius?: number;
+    /** Set false for a documented missing-slot instead of a render error. */
+    required?: boolean;
+}
+
 /** One shot: a song section plus the lyric lines it carries. */
 export interface SongShot {
     index: number;
@@ -37,6 +50,8 @@ export interface SongShot {
     camera: string;
     textStyle: string;
     lines: SongLineInput[];
+    /** Footage assignment; absent keeps the generated palette background. */
+    media?: ShotMedia;
 }
 
 /** A serializable storyboard script: reviewing this one object is enough. */
@@ -60,6 +75,8 @@ export interface SongMvOptions {
     /** Fixed camera-move id; defaults to `auto`. */
     camera?: string;
     textStyle?: string;
+    /** Footage assignments keyed by section id or shot index. */
+    media?: Record<string, ShotMedia>;
     fps?: number;
     width?: number;
     height?: number;
@@ -87,6 +104,7 @@ export function planSongMv(options: SongMvOptions): SongMvPlan {
         const assigned = lines.slice(cursor, cursor + count);
         cursor += count;
         const style = textStyleFor(section, textStyle);
+        const media = options.media?.[section.id] ?? options.media?.[String(index)];
         return {
             index,
             section,
@@ -96,6 +114,7 @@ export function planSongMv(options: SongMvOptions): SongMvPlan {
             camera: options.camera ?? cameraFor(section, index),
             textStyle: style,
             lines: assigned,
+            ...(media ? { media } : {}),
         };
     });
 
@@ -108,6 +127,17 @@ export function planSongMv(options: SongMvOptions): SongMvPlan {
         camera: options.camera ?? 'auto',
         textStyle,
         shots,
+    };
+}
+
+/** Overlays footage assignments on a reviewed plan without rewriting it. */
+export function withShotMedia(plan: SongMvPlan, media: Record<string, ShotMedia>): SongMvPlan {
+    return {
+        ...plan,
+        shots: plan.shots.map((shot, index) => ({
+            ...shot,
+            media: media[shot.section.id] ?? media[String(index)] ?? shot.media,
+        })),
     };
 }
 
@@ -194,6 +224,9 @@ export function compileSongMv(plan: SongMvPlan, options: CompileOptions = {}): F
         const style = textStyleById(shot.textStyle);
         const lineDuration = shot.lines.length > 0 ? (end - start) / shot.lines.length / fps : sectionDuration;
         const items: ItemInput[] = [];
+        if (shot.media) {
+            items.push(mediaItem(shot.media, lead, sceneDuration));
+        }
         if (style.glow) {
             items.push(glow({ at: 0, dur: sceneDuration, x: 0.5, y: 0.5, radius: 0.36, color: colorToken('glow'), intensity: 0.4 }));
         }
@@ -306,6 +339,43 @@ export function compileSongMv(plan: SongMvPlan, options: CompileOptions = {}): F
     });
 
     return film;
+}
+
+/** Lowers one reviewed footage assignment to the OpenCut image/video item. */
+function mediaItem(media: ShotMedia, at: number, dur: number): ItemInput {
+    if (!media || typeof media.src !== 'string' || media.src.length === 0) {
+        throw new Error('compileSongMv: shot media requires a non-empty src');
+    }
+    if (media.opacity !== undefined && (!Number.isFinite(media.opacity) || media.opacity < 0 || media.opacity > 1)) {
+        throw new Error(`compileSongMv: media opacity must be within 0..=1 for ${media.src}`);
+    }
+    if (media.srcIn !== undefined && (!Number.isFinite(media.srcIn) || media.srcIn < 0)) {
+        throw new Error(`compileSongMv: media srcIn must be non-negative for ${media.src}`);
+    }
+    if (media.fit !== undefined && !['cover', 'contain', 'stretch'].includes(media.fit)) {
+        throw new Error(`compileSongMv: unsupported media fit ${media.fit} for ${media.src}`);
+    }
+    const common = {
+        at,
+        dur,
+        x: 0.5,
+        y: 0.5,
+        w: 1,
+        h: 1,
+        fit: media.fit ?? 'cover',
+        opacity: media.opacity ?? 1,
+        radius: media.radius ?? 0,
+        fadeIn: 0,
+        fadeOut: 0,
+        required: media.required ?? true,
+    };
+    // A still image must not receive a frame-offset field that only video
+    // understands. Extension sniffing is limited to the two common cases;
+    // explicit `.gif`/`.webp` still images are routed through the image path.
+    if (/\.(png|jpe?g|webp|bmp|gif|tif?f)$/i.test(media.src)) {
+        return image({ ...common, src: media.src });
+    }
+    return video({ ...common, src: media.src, srcIn: media.srcIn ?? 0 });
 }
 
 /** Distributes `total` lines across shots by weight (largest remainder, stable order). */
