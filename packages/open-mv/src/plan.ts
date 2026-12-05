@@ -135,17 +135,20 @@ export function planSongMv(options: SongMvOptions): SongMvPlan {
     const counts = allocate(lines.length, sections.map((section) => Math.max(0.5, section.end - section.start)));
 
     let cursor = 0;
+    const timedIntervals = timed.map((line, lineIndex) => {
+        const next = timed[lineIndex + 1];
+        return {
+            ...line,
+            end: Math.min(line.end ?? next?.at ?? options.song.durationSeconds, options.song.durationSeconds),
+        };
+    });
     const shots: SongShot[] = sections.map((section, index) => {
         let assigned: SongLineInput[];
         if (timed.length > 0) {
-            assigned = timed
-                .map((line, lineIndex) => ({ line, lineIndex }))
-                .filter(({ line }) => line.at >= section.start && line.at < section.end)
-                .map(({ line, lineIndex }) => {
-                    const next = timed[lineIndex + 1];
-                    const end = Math.min(line.end ?? next?.at ?? section.end, section.end);
-                    return { ...line, end: Math.max(line.at + 0.05, end) };
-                });
+            // A line can outlive the section where it started. Carry its
+            // remaining interval into the next shot so a cut does not make the
+            // lyric vanish before the next timestamp.
+            assigned = timedIntervals.filter((line) => line.at < section.end && line.end > section.start);
         }
         else {
             const count = counts[index] ?? 0;
@@ -284,8 +287,9 @@ export function compileSongMv(plan: SongMvPlan, options: CompileOptions = {}): F
             // Timed lyrics use absolute song-clock positions. The scene lead
             // only compensates for a transition overlap; it must not move the
             // lyric away from its reviewed timestamp.
-            const at = line.at === undefined ? lead + index * lineDuration : lead + line.at - start / fps;
-            const dur = line.end === undefined || line.at === undefined ? lineDuration : line.end - line.at;
+            const at = line.at === undefined ? lead + index * lineDuration : lead + Math.max(0, line.at - start / fps);
+            const visibleStart = line.at === undefined ? start / fps : Math.max(line.at, start / fps);
+            const dur = line.end === undefined || line.at === undefined ? lineDuration : line.end - visibleStart;
             items.push(
                 text({
                     at,

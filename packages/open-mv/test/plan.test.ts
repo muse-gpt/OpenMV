@@ -224,6 +224,21 @@ test('timed lyrics keep their absolute song positions and durations', () => {
     assert.equal(chorus?.at, 15, 'section-relative position plus transition lead lands at 4.5s globally');
 });
 
+test('a timed lyric remains visible across a section cut until its end', () => {
+    const planned = planSongMv({
+        song: profile(),
+        fps: 30,
+        width: 320,
+        height: 180,
+        lines: [{ text: 'held across the cut', at: 3.5, end: 5.0 }],
+    });
+    assert.deepEqual(planned.shots.map((shot) => shot.lines.map((line) => line.text)), [['held across the cut'], ['held across the cut'], []]);
+    const project = compileSongMv(planned, { hits: false, grain: 0 }).toProject();
+    const second = project.scenes[1]?.items?.find((item) => item.kind === 'text');
+    assert.equal(second?.at, 0, 'the carried line is already visible at the incoming section start');
+    assert.equal(second?.dur, 30, 'only the remaining one second belongs to this shot');
+});
+
 test('invalid or mixed timed lyric contracts fail explicitly', () => {
     const song = profile();
     assert.throws(
