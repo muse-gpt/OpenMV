@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { compileSongMv, planSongMv } from '../dist/index.js';
+import { compileSongMv, lyricMv, planSongMv } from '../dist/index.js';
 import { readProfile } from '../dist/cli/sections.js';
 import type { SongProfile, SongSection } from '../dist/index.js';
 
@@ -96,6 +96,46 @@ test('invalid song levels and contradictory section ranges are rejected', () => 
     const overlapping = profile();
     overlapping.sections[1] = { ...(overlapping.sections[1] as SongSection), start: 3 };
     assert.throws(() => compileSongMv(plan(overlapping), {}), /starts before the previous section ends/);
+});
+
+test('lyric MV transitions keep line starts, hit sounds and total duration on the beat grid', () => {
+    const film = lyricMv({
+        lines: [{ text: 'one', beats: 4 }, { text: 'two', beats: 4 }, { text: 'three', beats: 4 }],
+        tempoBpm: 120,
+        fps: 30,
+        width: 320,
+        height: 180,
+        transitionBeats: 1,
+        grain: 0,
+        hits: true,
+    });
+    const project = film.toProject();
+
+    assert.equal(project.durationFrames, 180);
+    assert.deepEqual(project.scenes.map((scene) => scene.start), [0, 45, 105]);
+    assert.deepEqual(project.scenes.map((scene) => scene.items?.[0]?.at), [0, 15, 15]);
+    assert.deepEqual(project.audio?.sfx?.map((sfx) => sfx.at), [0, 60, 120]);
+});
+
+test('a lyric title reserves its full duration before the first downbeat', () => {
+    const project = lyricMv({
+        title: 'title',
+        titleBeats: 2,
+        lines: [{ text: 'one', beats: 4 }, { text: 'two', beats: 4 }],
+        tempoBpm: 120,
+        fps: 30,
+        width: 320,
+        height: 180,
+        transitionBeats: 1,
+        grain: 0,
+        hits: true,
+    }).toProject();
+
+    assert.equal(project.durationFrames, 150);
+    assert.equal(project.scenes[0]?.id, 'title');
+    assert.equal(project.scenes[1]?.start, 30);
+    assert.equal(project.scenes[1]?.items?.[0]?.at, 0);
+    assert.deepEqual(project.audio?.sfx?.map((sfx) => sfx.at), [0, 30, 90]);
 });
 
 test('stored analysis profiles preserve the original song path', () => {

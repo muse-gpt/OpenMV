@@ -114,45 +114,63 @@ export function lyricMv(options: LyricMvOptions): Film {
     const camera = cameraById(options.camera ?? 'push-in');
     const defaultStyle = textStyleById(options.textStyle ?? 'lyric-clean');
     const grainStrength = options.grain ?? 0.06;
+    if (options.transitionBeats !== undefined && (!Number.isFinite(options.transitionBeats) || options.transitionBeats < 0)) {
+        throw new Error(`lyricMv: transitionBeats must be a non-negative finite number, got ${options.transitionBeats}`);
+    }
 
     const film = new Film({ width: options.width ?? 1920, height: options.height ?? 1080, fps }).design(paletteDesign(palette));
     let cursor = 0;
     const lineStarts: number[] = [];
+    const titleDuration = options.title ? grid.secondsOf(options.titleBeats ?? 4) : 0;
 
     if (options.title) {
-        const duration = grid.secondsOf(options.titleBeats ?? 4);
         film.scene({
             id: 'title',
-            duration,
+            duration: titleDuration,
             background: paletteBackground(palette),
             camera: cameraOf(camera),
             items: [
-                glow({ at: 0, dur: duration, x: 0.5, y: 0.46, radius: 0.4, color: colorToken('glow'), intensity: 0.5 }),
-                titleText(options.title, duration, textStyleById('title-stack')),
-                ...(grainStrength > 0 ? [grain({ at: 0, dur: duration, strength: grainStrength, density: 14000 })] : []),
+                glow({ at: 0, dur: titleDuration, x: 0.5, y: 0.46, radius: 0.4, color: colorToken('glow'), intensity: 0.5 }),
+                titleText(options.title, titleDuration, textStyleById('title-stack')),
+                ...(grainStrength > 0 ? [grain({ at: 0, dur: titleDuration, strength: grainStrength, density: 14000 })] : []),
             ],
         });
-        cursor += duration;
+        cursor = titleDuration;
     }
+
+    const durations = options.lines.map((line) => Math.max(0.35, grid.secondsOf(line.beats ?? 4)));
+    const sectionStarts = durations.map((duration) => {
+        const start = cursor;
+        cursor += duration;
+        return start;
+    });
+    const totalDuration = cursor;
+    let previousEnd = titleDuration;
+    let previousDuration = titleDuration;
 
     for (const [index, line] of options.lines.entries()) {
         const style = line.style ? textStyleById(line.style) : defaultStyle;
-        const duration = Math.max(0.35, grid.secondsOf(line.beats ?? 4));
-        const transitionSeconds = index > 0 && options.transitionBeats !== undefined ? grid.secondsOf(options.transitionBeats) : 0;
-        const start = cursor - transitionSeconds;
+        const start = sectionStarts[index]!;
+        const duration = durations[index]!;
+        const requested = index > 0 && options.transitionBeats !== undefined ? grid.secondsOf(options.transitionBeats) : 0;
+        const transitionSeconds = Math.min(requested, duration, previousDuration);
+        const sceneStart = index === 0 ? start : previousEnd - transitionSeconds;
+        const sceneEnd = index + 1 < durations.length ? sectionStarts[index + 1]! : totalDuration;
+        const sceneDuration = Math.max(1 / fps, sceneEnd - sceneStart);
+        const lead = start - sceneStart;
         lineStarts.push(start);
         film.scene({
             id: `line-${index}`,
-            duration,
+            duration: sceneDuration,
             transition: transitionSeconds > 0 ? { kind: 'crossfade', duration: transitionSeconds } : undefined,
             background: paletteBackground(palette),
             camera: cameraOf(camera),
             items: [
                 ...(style.glow
-                    ? [glow({ at: 0, dur: duration, x: 0.5, y: 0.5, radius: 0.36, color: colorToken('glow'), intensity: 0.4 })]
+                    ? [glow({ at: 0, dur: sceneDuration, x: 0.5, y: 0.5, radius: 0.36, color: colorToken('glow'), intensity: 0.4 })]
                     : []),
                 text({
-                    at: 0,
+                    at: lead,
                     dur: duration,
                     content: line.text,
                     y: 0.5,
@@ -164,10 +182,11 @@ export function lyricMv(options: LyricMvOptions): Film {
                     stagger: style.stagger ?? 1,
                     glow: style.glow ? colorToken('glow') : undefined,
                 }),
-                ...(grainStrength > 0 ? [grain({ at: 0, dur: duration, strength: grainStrength, density: 14000 })] : []),
+                ...(grainStrength > 0 ? [grain({ at: 0, dur: sceneDuration, strength: grainStrength, density: 14000 })] : []),
             ],
         });
-        cursor = start + duration;
+        previousEnd = sceneEnd;
+        previousDuration = sceneDuration;
     }
 
     const sfx: Array<{ at: number; kind: 'tick' | 'impact'; volume: number }> = options.hits
@@ -176,6 +195,9 @@ export function lyricMv(options: LyricMvOptions): Film {
     if (options.title) {
         sfx.push({ at: 0, kind: 'impact' as const, volume: 0.4 });
     }
+    // Title impact is appended after line hits above; keep the serialized
+    // cue list in the same order a reviewer hears it.
+    sfx.sort((a, b) => a.at - b.at);
     const voice = options.voice;
     const drums = options.drums;
     film.audio({
