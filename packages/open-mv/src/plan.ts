@@ -33,6 +33,8 @@ export interface ShotMedia {
     src: string;
     /** Source playback offset in seconds (video only). */
     srcIn?: number;
+    /** Playback multiplier (video only); `0.5` is slow motion. */
+    speed?: number;
     fit?: 'cover' | 'contain' | 'stretch';
     opacity?: number;
     radius?: number;
@@ -355,6 +357,9 @@ function mediaItem(media: ShotMedia, at: number, dur: number): ItemInput {
     if (media.srcIn !== undefined && (!Number.isFinite(media.srcIn) || media.srcIn < 0)) {
         throw new Error(`compileSongMv: media srcIn must be non-negative for ${media.src}`);
     }
+    if (media.speed !== undefined && (!Number.isFinite(media.speed) || media.speed <= 0)) {
+        throw new Error(`compileSongMv: media speed must be greater than zero for ${media.src}`);
+    }
     if (media.fit !== undefined && !['cover', 'contain', 'stretch'].includes(media.fit)) {
         throw new Error(`compileSongMv: unsupported media fit ${media.fit} for ${media.src}`);
     }
@@ -387,12 +392,12 @@ function mediaItem(media: ShotMedia, at: number, dur: number): ItemInput {
     // understands. Extension sniffing is limited to the two common cases;
     // explicit `.gif`/`.webp` still images are routed through the image path.
     if (/\.(png|jpe?g|webp|bmp|gif|tif?f)$/i.test(media.src)) {
-        if (media.audio !== undefined) {
-            throw new Error(`compileSongMv: still image media cannot carry embedded audio for ${media.src}`);
+        if (media.audio !== undefined || media.speed !== undefined) {
+            throw new Error(`compileSongMv: still image media cannot carry video playback controls for ${media.src}`);
         }
         return image({ ...common, src: media.src });
     }
-    return video({ ...common, src: media.src, srcIn: media.srcIn ?? 0, audio: media.audio });
+    return video({ ...common, src: media.src, srcIn: media.srcIn ?? 0, speed: media.speed, audio: media.audio });
 }
 
 /** Distributes `total` lines across shots by weight (largest remainder, stable order). */
