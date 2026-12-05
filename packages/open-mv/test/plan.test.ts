@@ -291,6 +291,22 @@ test('enhanced LRC word times become karaoke character spans', () => {
     });
 });
 
+test('karaoke segments stay on the global song clock across carried shots', () => {
+    const planned = planSongMv({
+        song: profile(),
+        fps: 30,
+        lines: [{
+            text: 'held',
+            at: 3.5,
+            end: 5,
+            words: [{ text: 'held', at: 4.25 }],
+        }],
+    });
+    const project = compileSongMv(planned, { hits: false, grain: 0 }).toProject();
+    const second = project.scenes[1]?.items?.find((item) => item.kind === 'text');
+    assert.deepEqual(second?.karaoke?.segments, [{ start: 0, end: 4, atFrame: 128 }]);
+});
+
 test('a title transition does not delay or truncate the first lyric', () => {
     const project = lyricMv({
         title: 'opening',
