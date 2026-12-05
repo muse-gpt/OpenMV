@@ -146,7 +146,7 @@ test('shot media compiles to full-frame video behind lyrics with source and audi
         fps: 30,
         width: 320,
         height: 180,
-        media: { b: { src: 'clip.mp4', srcIn: 3.5, speed: 0.5, fit: 'cover', opacity: 0.8, audio: { volume: 0.6, fadeIn: 0.5, fadeOut: 1 } } },
+        media: { b: { src: 'clip.mp4', srcIn: 3.5, speed: 0.5, fit: 'cover', opacity: 0.8, crop: { x: 0.2, y: 0.1, w: 0.6, h: 0.8 }, audio: { volume: 0.6, fadeIn: 0.5, fadeOut: 1 } } },
         lines: ['one', 'two', 'three'],
     });
     const project = compileSongMv(planned, { hits: false, grain: 0 }).toProject();
@@ -157,6 +157,7 @@ test('shot media compiles to full-frame video behind lyrics with source and audi
     assert.equal(media?.src, 'clip.mp4');
     assert.equal(media?.srcIn, 105);
     assert.equal(media?.speed, 0.5);
+    assert.deepEqual(media?.crop, { x: 0.2, y: 0.1, w: 0.6, h: 0.8 });
     assert.equal(media?.w, 1);
     assert.equal(media?.h, 1);
     assert.equal(media?.fit, 'cover');

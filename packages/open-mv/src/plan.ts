@@ -40,6 +40,8 @@ export interface ShotMedia {
     radius?: number;
     /** Set false for a documented missing-slot instead of a render error. */
     required?: boolean;
+    /** Normalized source rectangle applied before fitting. */
+    crop?: { x: number; y: number; w: number; h: number };
     /** Opt into the video's first audio stream. Fades are seconds; omitted
      *  keeps footage silent so the imported song stays the only bed. */
     audio?: { volume?: number; fadeIn?: number; fadeOut?: number };
@@ -363,6 +365,13 @@ function mediaItem(media: ShotMedia, at: number, dur: number): ItemInput {
     if (media.fit !== undefined && !['cover', 'contain', 'stretch'].includes(media.fit)) {
         throw new Error(`compileSongMv: unsupported media fit ${media.fit} for ${media.src}`);
     }
+    if (media.crop) {
+        const { x, y, w, h } = media.crop;
+        const values = [x, y, w, h];
+        if (values.some((value) => !Number.isFinite(value)) || x < 0 || y < 0 || w <= 0 || h <= 0 || x + w > 1 || y + h > 1) {
+            throw new Error(`compileSongMv: media crop must be inside the source with positive w,h for ${media.src}`);
+        }
+    }
     if (media.audio) {
         const { volume, fadeIn, fadeOut } = media.audio;
         if (volume !== undefined && (!Number.isFinite(volume) || volume < 0 || volume > 1)) {
@@ -387,6 +396,7 @@ function mediaItem(media: ShotMedia, at: number, dur: number): ItemInput {
         fadeIn: 0,
         fadeOut: 0,
         required: media.required ?? true,
+        crop: media.crop,
     };
     // A still image must not receive a frame-offset field that only video
     // understands. Extension sniffing is limited to the two common cases;
