@@ -264,7 +264,7 @@ test('LRC parsing supports metadata, fractions and repeated timestamps', () => {
 [00:08.50][00:12.20]repeat
 # comment
 `);
-    assert.deepEqual(lyrics, [
+    assert.deepEqual(lyrics.map(({ text, at }) => ({ text, at })), [
         { text: 'first words', at: 1.25 },
         { text: 'second', at: 4 },
         { text: 'repeat', at: 8.5 },
@@ -272,6 +272,23 @@ test('LRC parsing supports metadata, fractions and repeated timestamps', () => {
     ]);
     assert.deepEqual(parseLyrics('one\n two '), [{ text: 'one' }, { text: 'two' }]);
     assert.throws(() => parseLyrics('[00:61.00]bad'), /invalid LRC/);
+});
+
+test('enhanced LRC word times become karaoke character spans', () => {
+    const lyrics = parseLyrics('[00:01.00]<00:01.00>one <00:01.50>two\n');
+    assert.equal(lyrics[0]?.text, 'one two');
+    assert.deepEqual(lyrics[0]?.words?.map((word) => [word.text, word.at]), [['one ', 1], ['two', 1.5]]);
+
+    const planned = planSongMv({ song: profile(), fps: 30, lines: lyrics });
+    const project = compileSongMv(planned, { hits: false, grain: 0 }).toProject();
+    const textItem = project.scenes[0]?.items?.find((item) => item.kind === 'text' && item.content === 'one two');
+    assert.deepEqual(textItem?.karaoke, {
+        color: '$hot',
+        segments: [
+            { start: 0, end: 4, atFrame: 30 },
+            { start: 4, end: 7, atFrame: 45 },
+        ],
+    });
 });
 
 test('a title transition does not delay or truncate the first lyric', () => {

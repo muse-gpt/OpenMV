@@ -29,6 +29,8 @@ export interface SongLineInput {
     at?: number;
     /** Absolute song-clock end in seconds; otherwise the next line start or section end. */
     end?: number;
+    /** Enhanced-LRC word timings, absolute song-clock seconds. */
+    words?: Array<{ text: string; at: number }>;
 }
 
 /** Optional real footage behind one song section. */
@@ -104,7 +106,7 @@ export function planSongMv(options: SongMvOptions): SongMvPlan {
     }
 
     const lines: SongLineInput[] = (options.lines ?? []).map((line) =>
-        typeof line === 'string' ? { text: line } : { text: line.text, style: line.style, at: line.at, end: line.end },
+        typeof line === 'string' ? { text: line } : { text: line.text, style: line.style, at: line.at, end: line.end, words: line.words },
     );
     for (const [index, line] of lines.entries()) {
         if (line.at !== undefined && (!Number.isFinite(line.at) || line.at < 0)) {
@@ -284,6 +286,9 @@ export function compileSongMv(plan: SongMvPlan, options: CompileOptions = {}): F
         }
         shot.lines.forEach((line, index) => {
             const styleOfLine = line.style ? textStyleById(line.style) : style;
+            const karaoke = line.words && line.at !== undefined
+                ? karaokeForWords(line.text, line.words, plan.fps, colorToken('hot'))
+                : undefined;
             // Timed lyrics use absolute song-clock positions. The scene lead
             // only compensates for a transition overlap; it must not move the
             // lyric away from its reviewed timestamp.
@@ -303,6 +308,7 @@ export function compileSongMv(plan: SongMvPlan, options: CompileOptions = {}): F
                     rise: styleOfLine.rise ?? 0,
                     stagger: styleOfLine.stagger ?? 1,
                     glow: styleOfLine.glow ? colorToken('glow') : undefined,
+                    karaoke,
                 }),
             );
         });
@@ -459,6 +465,34 @@ function mediaItem(media: ShotMedia, at: number, dur: number): ItemInput {
         return image({ ...common, src: media.src });
     }
     return video({ ...common, src: media.src, srcIn: media.srcIn ?? 0, speed: media.speed, audio: media.audio });
+}
+
+/** Lowers enhanced-LRC word times to Unicode scalar ranges in global frames. */
+function karaokeForWords(
+    text: string,
+    words: NonNullable<SongLineInput['words']>,
+    fps: number,
+    color: string,
+): { color: string; segments: Array<{ start: number; end: number; atFrame: number }> } {
+    const chars = [...text];
+    let cursor = 0;
+    const segments = words.map((word) => {
+        const index = text.indexOf(word.text, cursor);
+        if (index < 0) {
+            throw new Error(`compileSongMv: karaoke word "${word.text}" does not occur in "${text}" after scalar ${cursor}`);
+        }
+        const start = [...text.slice(0, index)].length;
+        const end = start + [...word.text].length;
+        cursor = index + word.text.length;
+        if (!Number.isFinite(word.at) || word.at < 0) {
+            throw new Error(`compileSongMv: karaoke word "${word.text}" has an invalid timestamp`);
+        }
+        return { start, end, atFrame: Math.round(word.at * fps) };
+    });
+    if (segments.length === 0 || segments[0]!.start !== 0 || segments[segments.length - 1]!.end !== chars.length) {
+        throw new Error('compileSongMv: karaoke words must cover the complete lyric, including spaces');
+    }
+    return { color, segments };
 }
 
 /** Distributes `total` lines across shots by weight (largest remainder, stable order). */

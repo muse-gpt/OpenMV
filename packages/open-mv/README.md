@@ -51,13 +51,18 @@ open-mv version
   [00:02.25][00:18.00]repeated line
   ```
 
-  LRC timestamps are absolute song-clock seconds, metadata tags and enhanced
-  word tags are handled, and repeated timestamps create separate lines. Each
-  line stays until the next timestamp (or its explicit `end` in a reviewed
-  plan). Timed lines are assigned to the section containing their start;
-  invalid ordering, out-of-section times and mixed timed/untimed input fail
-  explicitly. The saved `plan.json` preserves `at`/`end`, so rendering from a
-  reviewed plan does not redistribute the lyrics.
+  LRC timestamps are absolute song-clock seconds, metadata tags and repeated
+  timestamps are handled, and repeated line timestamps create separate lines.
+  Enhanced-LRC word tags such as `<00:01.20>` additionally drive progressive
+  karaoke highlighting: each timed word/character range lights up in the
+  palette's `hot` color while the line remains visible. Every word tag must
+  cover the complete line, including spaces; plain LRC keeps the normal lyric
+  style. Each line stays until the next timestamp (or its explicit `end` in a
+  reviewed plan). Timed lines are assigned to the section containing their
+  start, and a long line continues across a section cut. Invalid ordering,
+  out-of-section times and mixed timed/untimed input fail explicitly. The saved
+  `plan.json` preserves `at`/`end`/`words`, so rendering from a reviewed plan
+  does not redistribute or discard the timing.
 - `--media media.json` binds real video or images by section id or shot index:
 
   ```json
