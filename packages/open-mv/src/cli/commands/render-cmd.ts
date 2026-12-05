@@ -49,7 +49,7 @@ export function registerRenderCommand(cli: Cli): void {
         .option('--song-volume <0..1>', 'cli.opt.songVolume')
         .option('--song-offset <seconds>', 'cli.opt.songOffset')
         .option('--song-src <wav>', 'cli.opt.songSrc')
-        .option('--no-song', 'cli.opt.noSong')
+        .option('--mute-original', 'cli.opt.muteOriginal')
         .option('--json', 'cli.opt.json')
         .actionCtx(async (options, _args, ctx) => {
             const out = typeof options.output === 'string' ? resolve(options.output) : undefined;
@@ -109,7 +109,7 @@ export function renderFromSong(songPath: string, out: string, options: Record<st
     const film = compileSongMv(plan, {
         drums: typeof options.drums === 'string' ? options.drums : null,
         transitionSeconds: numberOption(options.transition, '--transition'),
-        songVolume: options['no-song'] === true ? null : numberOption(options['song-volume'], '--song-volume'),
+        songVolume: options.muteOriginal === true ? null : numberOption(options['song-volume'], '--song-volume'),
         songOffset: numberOption(options['song-offset'], '--song-offset'),
         songSrc: typeof options['song-src'] === 'string' ? resolve(String(options['song-src'])) : undefined,
     });
@@ -129,7 +129,7 @@ export function renderFromPlan(path: string, out: string, options: Record<string
     const film = compileSongMv(withMedia, {
         drums: typeof options.drums === 'string' ? options.drums : null,
         transitionSeconds: numberOption(options.transition, '--transition'),
-        songVolume: options['no-song'] === true ? null : numberOption(options['song-volume'], '--song-volume'),
+        songVolume: options.muteOriginal === true ? null : numberOption(options['song-volume'], '--song-volume'),
         songOffset: numberOption(options['song-offset'], '--song-offset'),
         songSrc: typeof options['song-src'] === 'string' ? resolve(String(options['song-src'])) : undefined,
     });

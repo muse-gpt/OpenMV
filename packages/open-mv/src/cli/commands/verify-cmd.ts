@@ -34,7 +34,7 @@ export function registerVerifyCommand(cli: Cli): void {
         .option('--song-volume <0..1>', 'cli.opt.songVolume')
         .option('--song-offset <seconds>', 'cli.opt.songOffset')
         .option('--song-src <wav>', 'cli.opt.songSrc')
-        .option('--no-song', 'cli.opt.noSong')
+        .option('--mute-original', 'cli.opt.muteOriginal')
         .option('--json', 'cli.opt.json')
         .actionCtx(async (options, _args, ctx) => {
             const keep = typeof options.output === 'string';

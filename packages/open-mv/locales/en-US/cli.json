@@ -21,7 +21,7 @@
   "cli.opt.songVolume": "Imported original-song level 0..=1 (default 1 when the plan has a source)",
   "cli.opt.songOffset": "Source offset in seconds for the imported song",
   "cli.opt.songSrc": "Override the original-song WAV path stored in the plan",
-  "cli.opt.noSong": "Do not import the original song; use synthesized audio only",
+  "cli.opt.muteOriginal": "Do not import the original song; use synthesized audio only (does not affect --song analysis)",
   "cli.opt.palette": "Palette preset id",
   "cli.opt.camera": "Fixed camera-move id (default: auto)",
   "cli.opt.style": "Lyric text style id",

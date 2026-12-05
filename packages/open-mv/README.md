@@ -19,7 +19,7 @@ open-mv analyze <song.wav> [--out profile.json] [--json]
 open-mv plan    <song.wav> [--lines lines.txt] [--sections sections.json] [--media media.json] [--profile profile.json] [--out plan.json] [--json]
 open-mv render  <film.ts> --out out.mp4 [--json]
 open-mv render  --song <song.wav> --out out.mp4 [--lines lines.txt] [--media media.json] [--transition 0.5] [--json]
-open-mv render  --plan <plan.json> --out out.mp4 [--media media.json] [--song-volume 1] [--song-offset 0] [--no-song] [--json]
+open-mv render  --plan <plan.json> --out out.mp4 [--media media.json] [--song-volume 1] [--song-offset 0] [--mute-original] [--json]
 open-mv verify  [--song <song.wav> | --plan <plan.json>] [--json]
 open-mv presets [--json]
 open-mv version
@@ -36,7 +36,7 @@ open-mv version
 - Analysed profiles and plans retain the song path. Rendering imports that WAV
   as the lead audio track at full level by default and suppresses the unrelated
   synthetic pad. Use `--song-volume 0.5`, `--song-offset 12`, `--song-src` or
-  `--no-song` to override that choice. `--bgm` remains available through the
+  `--mute-original` to override that choice. `--bgm` remains available through the
   programmatic `compileSongMv` API when a synthetic bed is explicitly wanted.
 - `--transition` overlaps shots without moving later section starts. Lyric
   lines wait until their authored downbeat, and gaps between corrected

@@ -21,7 +21,7 @@
   "cli.opt.songVolume": "原曲导入音量 0..=1（plan 含歌曲来源时默认 1）",
   "cli.opt.songOffset": "原曲源入点（秒），用于跳过前奏",
   "cli.opt.songSrc": "覆盖 plan 中的原曲 WAV 路径",
-  "cli.opt.noSong": "不导入原曲，只使用合成音频",
+  "cli.opt.muteOriginal": "不导入原曲，只使用合成音频（不影响 --song 分析）",
   "cli.opt.palette": "调色板预设 id",
   "cli.opt.camera": "固定运镜 id（缺省自动选择）",
   "cli.opt.style": "歌词字效 id",
