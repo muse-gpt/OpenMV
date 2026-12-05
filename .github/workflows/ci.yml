@@ -57,6 +57,9 @@ jobs:
           pnpm run build
       # Song analysis, tempo and section detection plus music delivery
       # regressions that used to run inside boost.rs.
+      - name: Run storyboard and song-import regressions
+        working-directory: OpenMV
+        run: pnpm test
       - name: Run acceptance regressions
         working-directory: OpenMV
         run: cargo test -p openmv-acceptance

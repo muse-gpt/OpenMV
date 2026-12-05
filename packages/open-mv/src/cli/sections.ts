@@ -49,7 +49,8 @@ export function readProfile(path: string): SongProfile {
     }
     const beatOffsetSeconds =
         record.beatOffsetSeconds === undefined ? 0 : finite(record.beatOffsetSeconds, `profile ${path}.beatOffsetSeconds`);
-    const base: SongProfile = { bpm, beatsPerBar, durationSeconds, sampleRate, beatOffsetSeconds, sections: [] };
+    const src = typeof record.src === 'string' && record.src.length > 0 ? record.src : undefined;
+    const base: SongProfile = { bpm, beatsPerBar, durationSeconds, sampleRate, beatOffsetSeconds, sections: [], src };
     return withSectionsFrom(base, record.sections, `profile ${path}`);
 }
 

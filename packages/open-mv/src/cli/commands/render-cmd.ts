@@ -43,6 +43,11 @@ export function registerRenderCommand(cli: Cli): void {
         .option('--size <WxH>', 'cli.opt.size')
         .option('--fps <n>', 'cli.opt.fps')
         .option('--drums <preset>', 'cli.opt.drums')
+        .option('--transition <seconds>', 'cli.opt.transition')
+        .option('--song-volume <0..1>', 'cli.opt.songVolume')
+        .option('--song-offset <seconds>', 'cli.opt.songOffset')
+        .option('--song-src <wav>', 'cli.opt.songSrc')
+        .option('--no-song', 'cli.opt.noSong')
         .option('--json', 'cli.opt.json')
         .actionCtx(async (options, _args, ctx) => {
             const out = typeof options.output === 'string' ? resolve(options.output) : undefined;
@@ -100,6 +105,10 @@ export function renderFromSong(songPath: string, out: string, options: Record<st
     });
     const film = compileSongMv(plan, {
         drums: typeof options.drums === 'string' ? options.drums : null,
+        transitionSeconds: numberOption(options.transition, '--transition'),
+        songVolume: options['no-song'] === true ? null : numberOption(options['song-volume'], '--song-volume'),
+        songOffset: numberOption(options['song-offset'], '--song-offset'),
+        songSrc: typeof options['song-src'] === 'string' ? resolve(String(options['song-src'])) : undefined,
     });
     return film.render(out) as RenderStats;
 }
@@ -115,6 +124,10 @@ export function renderFromPlan(path: string, out: string, options: Record<string
     }
     const film = compileSongMv(raw, {
         drums: typeof options.drums === 'string' ? options.drums : null,
+        transitionSeconds: numberOption(options.transition, '--transition'),
+        songVolume: options['no-song'] === true ? null : numberOption(options['song-volume'], '--song-volume'),
+        songOffset: numberOption(options['song-offset'], '--song-offset'),
+        songSrc: typeof options['song-src'] === 'string' ? resolve(String(options['song-src'])) : undefined,
     });
     return film.render(out) as RenderStats;
 }
@@ -143,6 +156,17 @@ function number(value: unknown): number | undefined {
     const parsed = Number(value);
     if (!Number.isFinite(parsed)) {
         throw new Error(`--fps must be a number, got ${String(value)}`);
+    }
+    return parsed;
+}
+
+function numberOption(value: unknown, flag: string): number | undefined {
+    if (value === undefined) {
+        return undefined;
+    }
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed)) {
+        throw new Error(`${flag} must be a finite number, got ${String(value)}`);
     }
     return parsed;
 }

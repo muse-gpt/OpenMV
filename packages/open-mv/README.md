@@ -18,8 +18,8 @@ song.wav → analyze (tempo, sections) → plan (shots, camera, lyric style) →
 open-mv analyze <song.wav> [--out profile.json] [--json]
 open-mv plan    <song.wav> [--lines lines.txt] [--sections sections.json] [--profile profile.json] [--out plan.json] [--json]
 open-mv render  <film.ts> --out out.mp4 [--json]
-open-mv render  --song <song.wav> --out out.mp4 [--lines lines.txt] [--json]
-open-mv render  --plan <plan.json> --out out.mp4 [--json]
+open-mv render  --song <song.wav> --out out.mp4 [--lines lines.txt] [--transition 0.5] [--json]
+open-mv render  --plan <plan.json> --out out.mp4 [--song-volume 1] [--song-offset 0] [--no-song] [--json]
 open-mv verify  [--song <song.wav> | --plan <plan.json>] [--json]
 open-mv presets [--json]
 open-mv version
@@ -33,6 +33,14 @@ open-mv version
   `render --plan` later consumes.
 - `render` accepts a film module, a song, or a reviewed plan. The song mode
   analyses, plans and renders in one pass.
+- Analysed profiles and plans retain the song path. Rendering imports that WAV
+  as the lead audio track at full level by default and suppresses the unrelated
+  synthetic pad. Use `--song-volume 0.5`, `--song-offset 12`, `--song-src` or
+  `--no-song` to override that choice. `--bgm` remains available through the
+  programmatic `compileSongMv` API when a synthetic bed is explicitly wanted.
+- `--transition` overlaps shots without moving later section starts. Lyric
+  lines wait until their authored downbeat, and gaps between corrected
+  sections are held by the outgoing shot instead of being deleted.
 - `verify` renders to a temporary file and runs the OpenCut delivery gate:
   frame count, duration, audio level, clipping and scene spans.
 

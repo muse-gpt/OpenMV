@@ -121,8 +121,19 @@ export interface CompileOptions {
     /** Fill the film with a drum-groove preset at the song BPM. */
     drums?: string | null;
     voice?: LyricVoiceInput | null;
-    /** Optional crossfade length in seconds; zero/undefined means hard cuts. */
+    /** Optional transition length in seconds; zero/undefined means hard cuts. */
     transitionSeconds?: number;
+    /**
+     * Imported original song level, 0..=1. When a plan carries `song.src`
+     * the default is 1 and the synthetic BGM is suppressed; `null` disables
+     * the imported song. Use `offset` when the plan starts later than the
+     * audio file.
+     */
+    songVolume?: number | null;
+    /** Source offset in seconds for the imported song (default 0). */
+    songOffset?: number;
+    /** Explicit source path, overriding `plan.song.src`. */
+    songSrc?: string | null;
 }
 
 /** Compiles the script into a Film; picture, mixing and encoding belong to the OpenCut engine. */
@@ -132,20 +143,65 @@ export function compileSongMv(plan: SongMvPlan, options: CompileOptions = {}): F
     const grainStrength = options.grain ?? 0.06;
     const film = new Film({ width: plan.width, height: plan.height, fps: plan.fps }).design(paletteDesign(palette));
 
+    const fps = plan.fps;
+    const songEndFrame = Math.max(1, Math.round(plan.song.durationSeconds * fps));
+    const starts = plan.shots.map((shot) => Math.round(shot.start * fps));
+    const ends = plan.shots.map((shot) => Math.round(shot.end * fps));
+    for (const [index, shot] of plan.shots.entries()) {
+        const start = starts[index]!;
+        const end = ends[index]!;
+        if (start < 0 || end <= start) {
+            throw new Error(`compileSongMv: shot ${shot.section.id} has an invalid time range`);
+        }
+        if (index > 0 && start < ends[index - 1]!) {
+            throw new Error(`compileSongMv: shot ${shot.section.id} starts before the previous section ends; correct the plan first`);
+        }
+        if (end > songEndFrame) {
+            throw new Error(`compileSongMv: shot ${shot.section.id} exceeds the song duration`);
+        }
+    }
+
+    // A transition overlaps the tail of the outgoing scene. Anchor each
+    // outgoing scene's end at the next section's start so repeated transitions
+    // do not pull every later line forward by another overlap. Gaps between
+    // sections are held by the outgoing scene instead of being deleted.
+    const heldEnds = ends.map((end, index) => Math.max(end, starts[index + 1] ?? songEndFrame));
+    const sceneStarts: number[] = [];
+    const sceneDurations: number[] = [];
+    const leadFrames: number[] = [];
+    let previousStart = 0;
+    let previousDuration = 0;
+    for (const [index, shot] of plan.shots.entries()) {
+        const start = starts[index]!;
+        const previousEnd = index === 0 ? 0 : previousStart + previousDuration;
+        const requested = index > 0 && (options.transitionSeconds ?? 0) > 0 ? Math.round(options.transitionSeconds! * fps) : 0;
+        const transitionFrames = Math.max(0, Math.min(requested, ends[index]! - start, previousDuration));
+        const sceneStart = index === 0 ? 0 : previousEnd - transitionFrames;
+        const sceneDuration = Math.max(1, heldEnds[index]! - sceneStart);
+        sceneStarts.push(sceneStart);
+        sceneDurations.push(sceneDuration);
+        leadFrames.push(start - sceneStart);
+        previousStart = sceneStart;
+        previousDuration = sceneDuration;
+    }
+
     for (const [shotIndex, shot] of plan.shots.entries()) {
-        const duration = Math.max(0.2, shot.end - shot.start);
-        const transitionSeconds = shotIndex > 0 ? Math.min(options.transitionSeconds ?? 0, duration) : 0;
+        const start = starts[shotIndex]!;
+        const end = ends[shotIndex]!;
+        const sectionDuration = Math.max(1, end - start) / fps;
+        const sceneDuration = sceneDurations[shotIndex]! / fps;
+        const lead = leadFrames[shotIndex]! / fps;
         const style = textStyleById(shot.textStyle);
-        const lineDuration = shot.lines.length > 0 ? duration / shot.lines.length : duration;
+        const lineDuration = shot.lines.length > 0 ? (end - start) / shot.lines.length / fps : sectionDuration;
         const items: ItemInput[] = [];
         if (style.glow) {
-            items.push(glow({ at: 0, dur: duration, x: 0.5, y: 0.5, radius: 0.36, color: colorToken('glow'), intensity: 0.4 }));
+            items.push(glow({ at: 0, dur: sceneDuration, x: 0.5, y: 0.5, radius: 0.36, color: colorToken('glow'), intensity: 0.4 }));
         }
         shot.lines.forEach((line, index) => {
             const styleOfLine = line.style ? textStyleById(line.style) : style;
             items.push(
                 text({
-                    at: index * lineDuration,
+                    at: lead + index * lineDuration,
                     dur: lineDuration,
                     content: line.text,
                     y: 0.5,
@@ -160,14 +216,15 @@ export function compileSongMv(plan: SongMvPlan, options: CompileOptions = {}): F
             );
         });
         if (grainStrength > 0) {
-            items.push(grain({ at: 0, dur: duration, strength: grainStrength, density: 14000 }));
+            items.push(grain({ at: 0, dur: sceneDuration, strength: grainStrength, density: 14000 }));
         }
+        const transitionFrames = shotIndex === 0 ? 0 : start - sceneStarts[shotIndex]!;
         film.scene({
             // The song section id is the stable handle a review note or a
             // partial re-render points at.
             id: shot.section.id,
-            duration,
-            transition: transitionSeconds > 0 ? { kind: 'crossfade', duration: transitionSeconds } : undefined,
+            duration: sceneDuration,
+            transition: transitionFrames > 0 ? { kind: 'crossfade', duration: transitionFrames / fps } : undefined,
             background: paletteBackground(palette),
             camera: cameraOf(shot.camera),
             items,
@@ -193,9 +250,38 @@ export function compileSongMv(plan: SongMvPlan, options: CompileOptions = {}): F
 
     const voice = options.voice;
     const drums = options.drums;
+    const songSrc = options.songSrc === undefined ? plan.song.src : options.songSrc;
+    const songVolume = options.songVolume === undefined ? (songSrc ? 1 : null) : options.songVolume;
+    const songOffset = options.songOffset ?? 0;
+    if (songVolume !== null && (!Number.isFinite(songVolume) || songVolume < 0 || songVolume > 1)) {
+        throw new Error(`compileSongMv: songVolume must be within 0..=1 or null, got ${songVolume}`);
+    }
+    if (!Number.isFinite(songOffset) || songOffset < 0) {
+        throw new Error(`compileSongMv: songOffset must be a non-negative number, got ${songOffset}`);
+    }
+    const songRequested = options.songVolume === undefined ? typeof songSrc === 'string' && songSrc.length > 0 : songVolume !== null;
+    const importSong = typeof songSrc === 'string' && songSrc.length > 0 && songVolume !== null && songVolume > 0;
     film.audio({
-        bgm: options.bgm === null ? null : { volume: options.bgm ?? 0.1 },
+        // The imported original is the lead track. A synthetic pad is only
+        // added when explicitly requested, so `--song` never covers the actual
+        // recording with a second, unrelated chord bed. Explicitly setting the
+        // song level (including zero) still counts as requesting that lead
+        // track and suppresses the pad unless `bgm` was set separately.
+        bgm: options.bgm === null || (options.bgm === undefined && songRequested) ? null : { volume: options.bgm ?? 0.1 },
         sfx,
+        ...(importSong
+            ? {
+                  clips: [
+                      {
+                          src: songSrc,
+                          at: 0,
+                          offset: songOffset,
+                          volume: songVolume,
+                          required: true,
+                      },
+                  ],
+              }
+            : {}),
         ...(drums
             ? {
                   patterns: drumSegments(drums, plan.song.bpm, plan.song.durationSeconds, grid.barSeconds, 0.75),

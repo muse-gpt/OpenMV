@@ -36,6 +36,12 @@ export interface SongProfile {
     /** Offset of the first beat from the audio start, in seconds. */
     beatOffsetSeconds: number;
     sections: SongSection[];
+    /**
+     * Original PCM WAV used for analysis when known. Plans carry this path so
+     * the rendered film can import the actual song instead of replacing it
+     * with the synthetic bed. Hand-written profiles may omit it.
+     */
+    src?: string;
 }
 
 /**
@@ -47,5 +53,6 @@ export interface SongProfile {
  * with an `invalid_input:` prefix.
  */
 export function analyzeWav(filePath: string): SongProfile {
-    return native.analyzeWav({ path: filePath }) as SongProfile;
+    const profile = native.analyzeWav({ path: filePath }) as SongProfile;
+    return { ...profile, src: filePath };
 }
