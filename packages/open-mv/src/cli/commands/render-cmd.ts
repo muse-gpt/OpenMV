@@ -187,5 +187,3 @@ function parseSize(value: unknown): { width: number; height: number } | undefine
     }
     return { width: Number(match[1]), height: Number(match[2]) };
 }
-
-
