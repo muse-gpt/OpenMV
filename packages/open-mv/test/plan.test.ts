@@ -140,13 +140,13 @@ test('a lyric title reserves its full duration before the first downbeat', () =>
     assert.deepEqual(project.audio?.sfx?.map((sfx) => sfx.at), [0, 30, 90]);
 });
 
-test('shot media compiles to full-frame video behind lyrics with a source offset', () => {
+test('shot media compiles to full-frame video behind lyrics with source and audio controls', () => {
     const planned = planSongMv({
         song: profile(),
         fps: 30,
         width: 320,
         height: 180,
-        media: { b: { src: 'clip.mp4', srcIn: 3.5, fit: 'cover', opacity: 0.8 } },
+        media: { b: { src: 'clip.mp4', srcIn: 3.5, fit: 'cover', opacity: 0.8, audio: { volume: 0.6, fadeIn: 0.5, fadeOut: 1 } } },
         lines: ['one', 'two', 'three'],
     });
     const project = compileSongMv(planned, { hits: false, grain: 0 }).toProject();
@@ -161,6 +161,7 @@ test('shot media compiles to full-frame video behind lyrics with a source offset
     assert.equal(media?.fit, 'cover');
     assert.equal(media?.opacity, 0.8);
     assert.equal(media?.at, 0);
+    assert.deepEqual(media?.audio, { volume: 0.6, fadeIn: 15, fadeOut: 30 });
     assert.ok(shot?.items?.some((item) => item.kind === 'text'));
 });
 
@@ -185,6 +186,9 @@ test('invalid media assignments fail before rendering', () => {
     const planned = plan(profile());
     const invalid = withShotMedia(planned, { a: { src: 'clip.mp4', opacity: 2 } });
     assert.throws(() => compileSongMv(invalid, {}), /media opacity/);
+
+    const loud = withShotMedia(planned, { a: { src: 'clip.mp4', audio: { volume: 1.5 } } });
+    assert.throws(() => compileSongMv(loud, {}), /media audio volume/);
 });
 
 test('a title transition does not delay or truncate the first lyric', () => {

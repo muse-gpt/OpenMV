@@ -38,6 +38,9 @@ export interface ShotMedia {
     radius?: number;
     /** Set false for a documented missing-slot instead of a render error. */
     required?: boolean;
+    /** Opt into the video's first audio stream. Fades are seconds; omitted
+     *  keeps footage silent so the imported song stays the only bed. */
+    audio?: { volume?: number; fadeIn?: number; fadeOut?: number };
 }
 
 /** One shot: a song section plus the lyric lines it carries. */
@@ -355,6 +358,17 @@ function mediaItem(media: ShotMedia, at: number, dur: number): ItemInput {
     if (media.fit !== undefined && !['cover', 'contain', 'stretch'].includes(media.fit)) {
         throw new Error(`compileSongMv: unsupported media fit ${media.fit} for ${media.src}`);
     }
+    if (media.audio) {
+        const { volume, fadeIn, fadeOut } = media.audio;
+        if (volume !== undefined && (!Number.isFinite(volume) || volume < 0 || volume > 1)) {
+            throw new Error(`compileSongMv: media audio volume must be within 0..=1 for ${media.src}`);
+        }
+        for (const [name, value] of [['fadeIn', fadeIn], ['fadeOut', fadeOut]] as const) {
+            if (value !== undefined && (!Number.isFinite(value) || value < 0)) {
+                throw new Error(`compileSongMv: media audio ${name} must be non-negative for ${media.src}`);
+            }
+        }
+    }
     const common = {
         at,
         dur,
@@ -373,9 +387,12 @@ function mediaItem(media: ShotMedia, at: number, dur: number): ItemInput {
     // understands. Extension sniffing is limited to the two common cases;
     // explicit `.gif`/`.webp` still images are routed through the image path.
     if (/\.(png|jpe?g|webp|bmp|gif|tif?f)$/i.test(media.src)) {
+        if (media.audio !== undefined) {
+            throw new Error(`compileSongMv: still image media cannot carry embedded audio for ${media.src}`);
+        }
         return image({ ...common, src: media.src });
     }
-    return video({ ...common, src: media.src, srcIn: media.srcIn ?? 0 });
+    return video({ ...common, src: media.src, srcIn: media.srcIn ?? 0, audio: media.audio });
 }
 
 /** Distributes `total` lines across shots by weight (largest remainder, stable order). */

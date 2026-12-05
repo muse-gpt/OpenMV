@@ -46,13 +46,16 @@ open-mv version
   ```json
   {
     "verse": "footage/verse.mp4",
-    "chorus": { "src": "footage/chorus.mp4", "srcIn": 12.5, "fit": "cover", "opacity": 0.9 },
+    "chorus": { "src": "footage/chorus.mp4", "srcIn": 12.5, "fit": "cover", "opacity": 0.9, "audio": { "volume": 0.35, "fadeIn": 0.2, "fadeOut": 0.4 } },
     "2": { "src": "images/outro.png", "fit": "contain" }
   }
   ```
 
-  Relative source paths resolve from the map file. `srcIn` is seconds, `fit`
-  defaults to `cover`, and the footage sits behind the lyric text.
+  Relative source paths resolve from the map file. `srcIn` and audio fades are
+  seconds, `fit` defaults to `cover`, and the footage sits behind the lyric
+  text. `audio` is opt-in: omit it to keep footage silent under the song bed.
+  Embedded audio follows the shot's global timeline and stops at the scene
+  edge; still images cannot carry it.
 - `verify` renders to a temporary file and runs the OpenCut delivery gate:
   frame count, duration, audio level, clipping and scene spans.
 
