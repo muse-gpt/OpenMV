@@ -152,9 +152,12 @@ export function lyricMv(options: LyricMvOptions): Film {
         const style = line.style ? textStyleById(line.style) : defaultStyle;
         const start = sectionStarts[index]!;
         const duration = durations[index]!;
-        const requested = index > 0 && options.transitionBeats !== undefined ? grid.secondsOf(options.transitionBeats) : 0;
+        const hasPredecessor = index > 0 || Boolean(options.title);
+        const requested = hasPredecessor && options.transitionBeats !== undefined ? grid.secondsOf(options.transitionBeats) : 0;
         const transitionSeconds = Math.min(requested, duration, previousDuration);
-        const sceneStart = index === 0 ? start : previousEnd - transitionSeconds;
+        // The first compiled scene always starts at frame zero. Its lyric can
+        // still wait for a detected intro/beat offset through `lead`.
+        const sceneStart = previousEnd - transitionSeconds;
         const sceneEnd = index + 1 < durations.length ? sectionStarts[index + 1]! : totalDuration;
         const sceneDuration = Math.max(1 / fps, sceneEnd - sceneStart);
         const lead = start - sceneStart;

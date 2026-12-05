@@ -134,8 +134,9 @@ test('a lyric title reserves its full duration before the first downbeat', () =>
 
     assert.equal(project.durationFrames, 150);
     assert.equal(project.scenes[0]?.id, 'title');
-    assert.equal(project.scenes[1]?.start, 30);
-    assert.equal(project.scenes[1]?.items?.[0]?.at, 0);
+    assert.equal(project.scenes[1]?.start, 15);
+    assert.equal(project.scenes[1]?.transition?.frames, 15);
+    assert.equal(project.scenes[1]?.items?.[0]?.at, 15);
     assert.deepEqual(project.audio?.sfx?.map((sfx) => sfx.at), [0, 30, 90]);
 });
 
@@ -184,6 +185,28 @@ test('invalid media assignments fail before rendering', () => {
     const planned = plan(profile());
     const invalid = withShotMedia(planned, { a: { src: 'clip.mp4', opacity: 2 } });
     assert.throws(() => compileSongMv(invalid, {}), /media opacity/);
+});
+
+test('a title transition does not delay or truncate the first lyric', () => {
+    const project = lyricMv({
+        title: 'opening',
+        titleBeats: 1,
+        lines: [{ text: 'one', beats: 4 }, { text: 'two', beats: 4 }],
+        tempoBpm: 120,
+        fps: 30,
+        width: 320,
+        height: 180,
+        transitionBeats: 0.5,
+        grain: 0,
+    }).toProject();
+
+    assert.equal(project.scenes[0]?.duration, 15);
+    // Half-beat at 120 BPM is 0.25s = 7.5 frames; frame rounding owns the
+    // actual overlap, and the lyric waits for the unrounded section start.
+    assert.equal(project.scenes[1]?.start, 7);
+    assert.equal(project.scenes[1]?.transition?.frames, 8);
+    assert.equal(project.scenes[1]?.items?.[0]?.at, 8);
+    assert.equal(project.durationFrames, 135);
 });
 
 test('stored analysis profiles preserve the original song path', () => {
