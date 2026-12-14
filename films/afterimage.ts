@@ -1,6 +1,9 @@
 /**
  * AFTERIMAGE • eight bars for a record, an eye and a vibrating string.
- * node films/afterimage.ts [output.mp4] [--original | --arrangement | --dry | --mix] [--stems]
+ * node films/afterimage.ts [output.mp4] [--original | --arrangement | --dry | --mix | --kick | --pickup | --downbeat] [--stems]
+ * Default: Foley reference. --kick changes the bass sidechain alone.
+ * --pickup and --downbeat move just the first bass note of bar five.
+ * node films/afterimage.ts out/return --compare  (four 4–12 s excerpts)
  * Original instrumental and animated print. No input assets.
  */
 import { pathToFileURL } from 'node:url';
@@ -97,7 +100,7 @@ function record(x: number, y: number, r: number, angle: number, label: string) {
     return [
         disc(x, y, r, ink), band(angle, 0.48, '#46266f'), band(angle + PI, 0.48, '#46266f'),
         ...seq(10, i => ring(x, y, r * (0.46 + i * 0.054), i % 3 ? '#53397c' : '#8f64bd', 2.4)),
-        disc(x, y, r * 0.42, label), ring(x, y, r * 0.36, ink, 3),
+        { ...disc(x, y, r * 0.42, label), id: 'label' }, ring(x, y, r * 0.36, ink, 3),
         star(x + cos(angle) * r * 0.24, y + sin(angle) * r * 0.24, r * 0.076, ink, angle),
         disc(x, y, r * 0.057, ink), disc(x, y, r * 0.032, milk),
     ];
@@ -120,7 +123,7 @@ function eye(x: number, y: number, w: number, open: number, glance: number, angl
     const r = w * 0.4 * Math.min(1, open);
     items.push(disc(cx, cy, r, ink), disc(cx, cy, r * 0.92, color));
     items.push(flare(cx, cy, 29, angle, r * 0.53, r * 0.89, ink));
-    items.push(disc(cx, cy, r * (0.48 + 0.11 * hit), ink));
+    items.push({ ...disc(cx, cy, r * (0.48 + 0.11 * hit), ink), id: 'pupil' });
     items.push(star(cx - r * 0.28, cy - r * 0.27, r * 0.21, milk, -0.18), disc(cx + r * 0.22, cy + r * 0.24, r * 0.08, milk));
     return items;
 }
@@ -170,7 +173,7 @@ plate('blink', 8, pink, (b, k, s) => {
         star(181, 215, 87 + k * 40, milk, -0.23), star(1427, 671, 74 + k * 40, acid, -0.23),
         ...(b > 7 ? [
             disc(800, 450, 1080 * ease(b - 7), ink),
-            line(acid, 8, [[-20, 512], [1620, 388]]),
+            { ...line(acid, 8, [[-20, 512], [1620, 388]]), id: 'slit' },
         ] : []),
     ];
 });
@@ -185,7 +188,7 @@ plate('feedback', 16, ink, (b, k, s) => {
     });
     const center = wave(0);
     return [
-        ...seq(15, i => line([pink, violet, milk, acid][Math.floor(i / 4)]!, i === 7 ? 22 : 6, wave(i - 7))),
+        ...seq(15, i => ({ ...line([pink, violet, milk, acid][Math.floor(i / 4)]!, i === 7 ? 22 : 6, wave(i - 7)), id: 'string-' + i })),
         ...[17, 60, 103].flatMap((index, i) => {
             const [x, y] = center[index]!;
             const size = i === 1 ? ease(b / 0.42) * (1 + 1.45 * ease(b - 7)) : spread;
@@ -307,7 +310,46 @@ export const foley = {
         return event;
     }),
 };
+// Keep the pressings identical except for the key signal and one bass entrance.
+export function rhythmTake(entry: 'original' | 'pickup' | 'downbeat') {
+    const notes = foley.notes.map((n): NoteInput => {
+        if (n.track === 'drums') {
+            const track = n.instrument === 'membrane-kick' ? 'kick'
+                : n.instrument === 'clap' || n.instrument === 'rim' ? 'backbeat' : 'hats';
+            return { ...n, group: 'drums', track };
+        }
+        if (entry !== 'original' && n.track === 'bass' && n.at === grid.secondsOf(16.25)) {
+            return { ...n, at: grid.secondsOf(entry === 'pickup' ? 15.5 : 16) };
+        }
+        return n;
+    });
+    const tracks = foley.mix.tracks.map(strip => strip.duck
+        ? { ...strip, duck: ['kick', strip.duck[1]] as [string, number] } : strip);
+    return { ...foley, notes, mix: { ...foley.mix, tracks } };
+}
 film.audio(foley);
+film.production({ shots: [
+    { id: 'contact', scene: 'drop-the-needle', panels: [
+        { id: 'groove', range: [0, 96], witness: ['label@24'], purpose: '找到旋转的圆心。', composition: '唱片从画外缩回，露出盘标。',
+            sound: '关掉 needle，听触盘声是否有助于辨认第一拍。' },
+    ] },
+    { id: 'suspension', scene: 'blink', panels: [
+        { id: 'offbeat', range: [0, 72], witness: ['pupil@24'], purpose: '唱片变成瞳孔。', composition: '眼皮随反拍闭合。',
+            sound: '比较整组鼓和仅底鼓触发避让时，贝斯是否被反拍切断。' },
+        { id: 'hold', range: [72, 96], witness: ['slit@93'], purpose: '留出回拍前的停顿。', composition: '闭眼后只剩一根斜线。',
+            sound: '从这里跨镜循环。提前半拍进贝斯时，停顿还够长吗？' },
+    ] },
+    { id: 'release', scene: 'feedback', panels: [
+        { id: 'reentry', range: [0, 96], witness: ['string-7@6'], purpose: '看清斜线震开。', composition: '弦线从中央向两边展开。',
+            sound: '第 8 秒底鼓固定。比较贝斯在它之前、同时和稍后进入的重量。' },
+    ] },
+    { id: 'reprise', scene: 'afterimage', panels: [
+        { id: 'echo', range: [0, 72], witness: ['pupil@24'], purpose: '再次认出眼睛。', composition: '弦上的星形回到眼中。',
+            sound: '主句让给木琴后，两声回答是否仍能辨认？' },
+        { id: 'runout', range: [72, 96], witness: ['label@84'], purpose: '唱片缩成一点。', composition: '盘标回到画面正中。',
+            sound: '独听 needle，再接回开头。收针的尾音有没有和下一次触盘混在一起？' },
+    ] },
+] });
 export default film;
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
     const baseline = process.argv.includes('--original');
@@ -315,12 +357,24 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     else if (process.argv.includes('--arrangement')) film.audio(arrangement);
     else if (process.argv.includes('--dry')) film.audio(performance);
     else if (process.argv.includes('--mix')) film.audio(mix);
-    if (process.argv.includes('--stems')) {
+    else if (process.argv.includes('--kick')) film.audio(rhythmTake('original'));
+    else if (process.argv.includes('--pickup')) film.audio(rhythmTake('pickup'));
+    else if (process.argv.includes('--downbeat')) film.audio(rhythmTake('downbeat'));
+    if (process.argv.includes('--compare')) {
+        const base = process.argv[2] ?? 'return';
+        const takes = { E: foley, kick: rhythmTake('original'), pickup: rhythmTake('pickup'), downbeat: rhythmTake('downbeat') };
+        for (const [name, take] of Object.entries(takes)) {
+            film.audio(take).renderAudio(base + '-' + name + '.wav', {
+                startFrame: 96, endFrame: 288, loudnessTargetLufs: -18, limiterCeilingDb: -1.8,
+            });
+        }
+    } else if (process.argv.includes('--stems')) {
         const base = process.argv[2] ?? 'afterimage.mp4';
         film.renderAudio(base + '.mix.wav');
         film.renderAudio(base + '.dry.wav', { dry: true });
         film.renderAudio(base + '.no-fx.wav', { mute: baseline ? ['sfx'] : ['needle'] });
-        for (const track of baseline ? ['notes', 'sfx'] : ['drums', 'bass', 'lead', 'chords', 'needle']) {
+        const tracks = new Set(film.monitorTracks().flatMap(t => t.group ? [t.group, t.track] : [t.track]));
+        for (const track of tracks) {
             film.renderAudio(base + '.' + track + '.wav', { solo: [track], dry: true });
         }
         film.renderAudio(base + '.excerpt.wav', { startFrame: 96, endFrame: 288, loudnessTargetLufs: -16, limiterCeilingDb: -1.8 });
