@@ -2,11 +2,12 @@
  * `@wae/open-mv` — MV authoring layer: preset catalogue plus beat and lyric
  * builders.
  *
- * The engine and authoring primitives come from OpenCut; this package only adds
+ * The shared film surface and the song analyser use one addon. This package adds
  * MV-domain pieces: palettes, camera moves, lyric styles, beat grids, lyric
  * compilers and authoring skills. Every export is an independent small function
  * or plain data; the CLI is a thin shell over them.
  */
+export * from './film/index.js';
 export {
     CAMERA_MOVES,
     PALETTES,

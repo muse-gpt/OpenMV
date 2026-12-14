@@ -1,14 +1,14 @@
 /**
- * MV builders: compile lyric lines and beats into an OpenCut Film.
+ * MV builders: compile lyric lines and beats into a Film.
  *
  * Nothing is rendered here and the engine is not copied: picture, mixing and
- * encoding all belong to OpenCut. This layer only lowers MV authoring intent
+ * encoding all belong to the shared renderer. This layer only lowers MV authoring intent
  * (lyrics, meter, palette, camera, lyric style) into scenes and tracks. Time in
  * the authoring layer is always seconds and beats; {@link beatGrid} owns the
  * frame conversion together with the engine.
  */
-import { Film, colorToken, glow, grain, projectAccents, shape, text } from '@wae/open-cut';
-import type { NoteInput, Onset, Vowel } from '@wae/open-cut';
+import { Film, colorToken, glow, grain, projectAccents, shape, text } from './film/index.js';
+import type { NoteInput, Onset, Vowel } from './film/index.js';
 
 import { cameraById, paletteBackground, paletteById, paletteDesign, textStyleById } from './presets.js';
 import type { MvCamera, MvPalette, MvTextStyle } from './presets.js';

@@ -1,6 +1,6 @@
 # @wae/open-mv
 
-Song-first music-video authoring on top of the OpenCut engine.
+Song-first music-video authoring.
 
 ```bash
 npm install @wae/open-mv
@@ -21,6 +21,7 @@ open-mv render  <film.ts> --out out.mp4 [--json]
 open-mv render  --song <song.wav> --out out.mp4 [--lines lines.txt] [--media media.json] [--transition 0.5] [--json]
 open-mv render  --plan <plan.json> --out out.mp4 [--media media.json] [--song-volume 1] [--song-offset 0] [--mute-original] [--json]
 open-mv verify  [--song <song.wav> | --plan <plan.json>] [--json]
+open-mv listen review.html a.wav b.wav [more.wav ...]
 open-mv presets [--json]
 open-mv version
 ```
@@ -33,6 +34,9 @@ open-mv version
   `render --plan` later consumes.
 - `render` accepts a film module, a song, or a reviewed plan. The song mode
   analyses, plans and renders in one pass.
+- `listen` embeds the takes in a single offline file. Export matching ranges
+  with `film.renderAudio()` and switch takes at the same playback position.
+  Use `film.monitorTracks()` to list sources and groups for solo or mute.
 - Analysed profiles and plans retain the song path. Rendering imports that WAV
   as the lead audio track at full level by default and suppresses the unrelated
   synthetic pad. Use `--song-volume 0.5`, `--song-offset 12`, `--song-src` or
@@ -81,7 +85,7 @@ open-mv version
   and share the same source clock. Embedded audio follows the shot's global
   timeline and stops at the scene edge; still images cannot carry video
   playback controls.
-- `verify` renders to a temporary file and runs the OpenCut delivery gate:
+- `verify` renders to a temporary file and runs the film delivery checks:
   frame count, duration, audio level, clipping and scene spans.
 
 Only PCM WAV is accepted as a song; convert other containers first instead of

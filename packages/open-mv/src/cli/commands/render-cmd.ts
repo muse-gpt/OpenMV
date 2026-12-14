@@ -25,12 +25,12 @@ export interface RenderStats {
 /**
  * Renders an MV from either a film module or a song.
  *
- * The module mode loads a file that default-exports an OpenCut `Film`. The song
+ * The module mode loads a file that default-exports a `Film`. The song
  * mode runs the whole first-class flow in one command: analyse the WAV, plan
  * the storyboard (optionally with corrected sections), compile and render, so a
  * song can become an MV without writing a TypeScript module first.
  *
- * Picture compositing, mixing and encoding always belong to the OpenCut engine.
+ * Picture compositing, mixing and encoding always belong to the shared renderer.
  */
 export function registerRenderCommand(cli: Cli): void {
     cli.command('render', 'cli.cmd.render')
@@ -137,7 +137,7 @@ export function renderFromPlan(path: string, out: string, options: Record<string
     return film.render(out) as RenderStats;
 }
 
-/** Film mode: a module that default-exports an OpenCut `Film`. */
+/** Film mode: a module that default-exports a `Film`. */
 export async function renderFilmModule(filmPath: string | undefined, out: string): Promise<RenderStats> {
     if (!filmPath) {
         throw new Error('render needs a film module or --song <song.wav>');
@@ -145,7 +145,7 @@ export async function renderFilmModule(filmPath: string | undefined, out: string
     const module = (await import(pathToFileURL(resolve(filmPath)).href)) as { default?: unknown };
     const film = module.default as { render?: (out: string) => unknown } | undefined;
     if (!film || typeof film.render !== 'function') {
-        throw new Error(`${filmPath} must default-export an OpenCut Film`);
+        throw new Error(`${filmPath} must default-export a Film`);
     }
     return film.render(out) as RenderStats;
 }

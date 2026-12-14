@@ -7,6 +7,9 @@
  */
 import { createRequire } from 'node:module';
 import os from 'node:os';
+import type { FilmBinding } from './film/native.js';
+
+export const compositorVariable = 'OPEN_MV_COMPOSITOR';
 
 const require = createRequire(import.meta.url);
 
@@ -28,7 +31,7 @@ export interface NativeSongProfile {
     sections: NativeSongSection[];
 }
 
-export interface NativeBinding {
+export interface NativeBinding extends FilmBinding {
     version(): string;
     analyzeWav(options: { path: string }): NativeSongProfile;
 }

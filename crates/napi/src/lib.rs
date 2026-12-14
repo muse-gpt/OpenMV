@@ -12,7 +12,8 @@
 #![deny(missing_docs)]
 
 use media_audio::analysis::analyze_wav;
-use wae::{CallContext, Env, Error, JsValue, Result, function, register_module};
+use film_host::json_to_js;
+use wae::{CallContext, Error, JsValue, Result, function};
 
 /// Library version used by `@wae/open-mv` to verify the native binary.
 #[function]
@@ -72,33 +73,4 @@ fn snake_to_camel(key: &str) -> String {
     out
 }
 
-fn json_to_js(env: Env, value: &serde_json::Value) -> Result<JsValue> {
-    match value {
-        serde_json::Value::Null => env.null(),
-        serde_json::Value::Bool(inner) => env.boolean(*inner),
-        serde_json::Value::Number(number) => {
-            if let Some(integer) = number.as_i64() {
-                env.int64(integer)
-            } else {
-                env.double(number.as_f64().unwrap_or(0.0))
-            }
-        }
-        serde_json::Value::String(text) => env.string(text),
-        serde_json::Value::Array(items) => {
-            let array = env.array_with_length(items.len())?;
-            for (index, item) in items.iter().enumerate() {
-                array.set_element(index as u32, json_to_js(env, item)?)?;
-            }
-            Ok(array)
-        }
-        serde_json::Value::Object(map) => {
-            let object = env.object()?;
-            for (key, item) in map {
-                object.set_named(key, json_to_js(env, item)?)?;
-            }
-            Ok(object)
-        }
-    }
-}
-
-register_module![version, analyze_song];
+film_host::register_film_module![version, analyze_song];

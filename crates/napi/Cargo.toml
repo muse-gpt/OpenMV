@@ -12,6 +12,7 @@ description = "Node-API surface for OpenMV"
 crate-type = ["cdylib"]
 
 [dependencies]
+film-host = { workspace = true }
 media-audio = { workspace = true }
 media-types = { workspace = true }
 serde_json = { workspace = true }

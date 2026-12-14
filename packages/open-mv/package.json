@@ -1,7 +1,7 @@
 {
     "name": "@wae/open-mv",
     "version": "0.0.1",
-    "description": "Music-video authoring: MV presets (palettes, camera moves, lyric styles), beat-grid builders and skills on top of the OpenCut engine",
+    "description": "Music-video authoring: MV presets (palettes, camera moves, lyric styles), beat-grid builders and skills",
     "license": "Apache-2.0",
     "type": "module",
     "bin": {
@@ -21,15 +21,14 @@
         "README.md"
     ],
     "scripts": {
-        "build": "tsc -p tsconfig.json",
-        "typecheck": "tsc -p tsconfig.json --noEmit"
+        "build": "node ../../scripts/stage-film.mjs && tsc -p tsconfig.json",
+        "typecheck": "node ../../scripts/stage-film.mjs && tsc -p tsconfig.json --noEmit"
     },
     "keywords": [
         "music-video",
         "mv",
         "lyric",
         "beat",
-        "open-cut",
         "wae"
     ],
     "engines": {
@@ -44,8 +43,7 @@
         "@wae/open-mv-win32-x64": "workspace:*"
     },
     "dependencies": {
-        "@wae/commander": "^0.0.6",
-        "@wae/open-cut": "workspace:*"
+        "@wae/commander": "^0.0.6"
     },
     "devDependencies": {
         "@types/node": "^22.20.4",

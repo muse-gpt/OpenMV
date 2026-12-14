@@ -1,10 +1,32 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, rmdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { beatGrid, compileSongMv, lyricMv, planSongMv, withShotMedia } from '../dist/index.js';
+import { Film, beatGrid, compileSongMv, lyricMv, planSongMv, withShotMedia } from '../dist/index.js';
+
+test('a reviewed song renders and solos the backing track through the MV package', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mv-film-'));
+    const wav = join(dir, 'phrase.wav');
+    try {
+        const film = compileSongMv(JSON.parse(JSON.stringify(planSongMv({ song: profile(), lines: ['One', 'Two'] }))));
+        assert.ok(film instanceof Film);
+        const notes = beatGrid(120, film.fps).phrase(0, [
+            { beat: 0, beats: 1, instrument: 'pluck', note: 62, track: 'lead', group: 'score' },
+        ]);
+        film.audio({ notes });
+        assert.deepEqual(film.monitorTracks(), [{ track: 'lead', group: 'score', placements: 1 }]);
+        const endFrame = film.fps;
+        assert.equal(film.renderAudio(wav, { endFrame, startFrame: 0, mute: ['lead'] }).peakSample, null);
+        const mix = film.renderAudio(wav, { endFrame, startFrame: 0, solo: ['score'] });
+        assert.equal(mix.samples, mix.sampleRate);
+        assert.ok(readFileSync(wav).subarray(44).some(byte => byte !== 0));
+    } finally {
+        rmSync(wav, { force: true });
+        rmdirSync(dir);
+    }
+});
 
 test('a reused phrase spans a tempo change without moving the picture attack', () => {
     const grid = beatGrid(120, 24);

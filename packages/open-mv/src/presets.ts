@@ -3,10 +3,10 @@
  *
  * A preset only describes executable authoring intent (color, framing, motion,
  * size and entrance), never a title, director or reference film as a style
- * parameter. Every value maps to a field OpenCut already supports, so preset
+ * parameter. Every value maps to a field the renderer supports, so preset
  * upgrades never require engine changes.
  */
-import type { Background, DesignSpec, Ease } from '@wae/open-cut';
+import type { Background, DesignSpec, Ease } from './film/index.js';
 
 /** One MV palette: background + four text roles + a glow color. */
 export interface MvPalette {

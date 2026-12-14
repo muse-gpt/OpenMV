@@ -6,14 +6,14 @@
  * here:
  * 1. {@link planSongMv} turns a `SongProfile` into a serializable, reviewable
  *    storyboard script;
- * 2. {@link compileSongMv} compiles that script into an OpenCut Film.
+ * 2. {@link compileSongMv} compiles that script into a Film.
  *
  * Script and compilation are separate so the script becomes a reviewable
  * artifact: reviewing it does not require re-listening to the song, and a song
  * structure change does not require rewriting picture code.
  */
-import { Film, colorToken, glow, grain, image, text, video } from '@wae/open-cut';
-import type { ItemInput } from '@wae/open-cut';
+import { Film, colorToken, glow, grain, image, text, video } from './film/index.js';
+import type { ItemInput } from './film/index.js';
 
 import { cameraById, paletteBackground, paletteById, paletteDesign, textStyleById } from './presets.js';
 import { beatGrid, drumSegments } from './mv.js';
@@ -35,7 +35,7 @@ export interface SongLineInput {
 
 /** Optional real footage behind one song section. */
 export interface ShotMedia {
-    /** Video or image path consumed by OpenCut. */
+    /** Video or image path consumed by the renderer. */
     src: string;
     /** Source playback offset in seconds (video only). */
     srcIn?: number;
@@ -220,7 +220,7 @@ export interface CompileOptions {
     songSrc?: string | null;
 }
 
-/** Compiles the script into a Film; picture, mixing and encoding belong to the OpenCut engine. */
+/** Compiles the script into a Film; picture, mixing and encoding belong to the shared renderer. */
 export function compileSongMv(plan: SongMvPlan, options: CompileOptions = {}): Film {
     const palette = paletteById(plan.palette);
     const grid = beatGrid(plan.song.bpm, plan.fps);
@@ -405,7 +405,7 @@ export function compileSongMv(plan: SongMvPlan, options: CompileOptions = {}): F
     return film;
 }
 
-/** Lowers one reviewed footage assignment to the OpenCut image/video item. */
+/** Lowers one reviewed footage assignment to a film image/video item. */
 function mediaItem(media: ShotMedia, at: number, dur: number): ItemInput {
     if (!media || typeof media.src !== 'string' || media.src.length === 0) {
         throw new Error('compileSongMv: shot media requires a non-empty src');

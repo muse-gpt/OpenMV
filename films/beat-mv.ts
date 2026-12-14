@@ -7,8 +7,7 @@
  *
  * 渲染：open-mv render films/beat-mv.ts -o beat-mv.mp4
  */
-import { Film, bands, grain, shape, text } from '@wae/open-cut';
-import { beatGrid } from '@wae/open-mv';
+import { Film, bands, beatGrid, grain, shape, text } from '@wae/open-mv';
 
 const grid = beatGrid(120, 30);
 const BARS = 4;

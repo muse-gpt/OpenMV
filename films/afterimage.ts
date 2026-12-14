@@ -4,9 +4,8 @@
  * Original instrumental and animated print. No input assets.
  */
 import { pathToFileURL } from 'node:url';
-import { Film, grain, path, shape } from '@wae/open-cut';
-import type { ItemInput, NoteInput, InstrumentName, SfxInput } from '@wae/open-cut';
-import { beatGrid } from '@wae/open-mv';
+import { beatGrid, Film, grain, path, shape } from '@wae/open-mv';
+import type { ItemInput, NoteInput, InstrumentName, SfxInput } from '@wae/open-mv';
 
 const grid = beatGrid(120, 24);
 const film = new Film({ width: 1600, height: 900, fps: grid.fps });

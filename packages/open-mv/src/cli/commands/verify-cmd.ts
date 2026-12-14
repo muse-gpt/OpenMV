@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 import type { Cli } from '@wae/commander';
-import { verifyRender } from '@wae/open-cut';
+import { verifyRender } from '../../film/index.js';
 
 import { renderFilmModule, renderFromPlan, renderFromSong } from './render-cmd.js';
 
@@ -12,7 +12,7 @@ import { renderFilmModule, renderFromPlan, renderFromSong } from './render-cmd.j
  *
  * Every render entry point is verifiable: a film module, a reviewed storyboard
  * plan, or a song analysed and planned in one step. The checks come from
- * `@wae/open-cut` so every product applies the same gate: output written, frame
+ * the shared film contract so every product applies the same gate: output written, frame
  * count matching the range, duration consistency, an audible unclipped bed and
  * unique scene spans. The temporary file is deleted afterwards.
  */
