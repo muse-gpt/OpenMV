@@ -23,6 +23,16 @@ export interface BeatGrid {
     barFrames: number;
     secondsOf(beats: number): number;
     framesOf(beats: number): number;
+    /** Snap an accent and its preparation/release to the same absolute grid.
+     * Lead and tail are beats. Phase is the song's downbeat in film seconds. */
+    cue(beat: number, options?: { lead?: number; tail?: number; phase?: number }): {
+        startFrame: number;
+        hitFrame: number;
+        endFrame: number;
+        at: number;
+        hit: number;
+        dur: number;
+    };
 }
 
 /** Builds a beat grid from BPM and frame rate (4/4, four beats per bar). */
@@ -43,6 +53,19 @@ export function beatGrid(bpm: number, fps: number): BeatGrid {
         barFrames: beatSeconds * 4 * fps,
         secondsOf: (beats) => beats * beatSeconds,
         framesOf: (beats) => Math.round(beats * beatSeconds * fps),
+        cue(beat, { lead = 0, tail = 1, phase = 0 } = {}) {
+            if (![beat, lead, tail, phase].every(Number.isFinite) || lead < 0 || tail <= 0) {
+                throw new RangeError('beatGrid.cue: expected finite times, non-negative lead and positive tail');
+            }
+            const frameAt = (b: number) => Math.round((phase + b * beatSeconds) * fps);
+            const startFrame = Math.max(0, frameAt(beat - lead));
+            const hitFrame = frameAt(beat);
+            const endFrame = frameAt(beat + tail);
+            if (![startFrame, hitFrame, endFrame].every(Number.isSafeInteger) || hitFrame < 0 || endFrame <= hitFrame) {
+                throw new RangeError('beatGrid.cue: accent must be on the film timeline with at least one frame of release');
+            }
+            return { startFrame, hitFrame, endFrame, at: startFrame / fps, hit: hitFrame / fps, dur: (endFrame - startFrame) / fps };
+        },
     };
 }
 

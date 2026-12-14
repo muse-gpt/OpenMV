@@ -4,7 +4,20 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { compileSongMv, lyricMv, planSongMv, withShotMedia } from '../dist/index.js';
+import { beatGrid, compileSongMv, lyricMv, planSongMv, withShotMedia } from '../dist/index.js';
+
+test('accent windows preserve song phase and meet at the same frame after hundreds of beats', () => {
+    const grid = beatGrid(137, 30);
+    const options = { phase: 0.21, lead: 0.25, tail: 0.75 };
+    const a = grid.cue(512.5, options);
+    const b = grid.cue(513.5, options);
+    assert.equal(a.endFrame, b.startFrame);
+    assert.equal(a.hitFrame, Math.round((0.21 + 512.5 * 60 / 137) * 30));
+    assert.equal(Math.round(a.hit * 30), a.hitFrame);
+    assert.equal(grid.cue(0, { lead: 1 }).startFrame, 0);
+    assert.throws(() => grid.cue(0, { phase: -1 }), RangeError);
+    assert.throws(() => grid.cue(1, { tail: 0.001 }), RangeError);
+});
 import { readProfile } from '../dist/cli/sections.js';
 import { readMediaMap } from '../dist/cli/media-map.js';
 import { parseLyrics } from '../dist/cli/lyrics.js';
