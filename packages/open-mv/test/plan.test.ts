@@ -6,6 +6,19 @@ import test from 'node:test';
 
 import { beatGrid, compileSongMv, lyricMv, planSongMv, withShotMedia } from '../dist/index.js';
 
+test('a reused phrase spans a tempo change without moving the picture attack', () => {
+    const grid = beatGrid(120, 24);
+    const motif = [{ beat: 1, beats: 2, note: 64, instrument: 'keys', offsetMs: 12, attackMs: 25 }] as const;
+    const [first] = grid.phrase(0, motif);
+    const [answer] = grid.phrase(4, motif, { phase: 0.2, transpose: 5, changes: [{ beat: 6, bpm: 60 }] });
+    assert.equal(first?.duration, 1);
+    assert.equal(answer?.note, 69);
+    assert.equal(answer?.at, 2.7);
+    assert.ok(Math.abs(answer!.onset! - 2.687) < 1e-9);
+    assert.equal(answer?.duration, 1.5);
+    assert.throws(() => grid.phrase(0, motif, { transpose: 70 }), RangeError);
+});
+
 test('accent windows preserve song phase and meet at the same frame after hundreds of beats', () => {
     const grid = beatGrid(137, 30);
     const options = { phase: 0.21, lead: 0.25, tail: 0.75 };

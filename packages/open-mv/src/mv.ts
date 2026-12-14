@@ -7,8 +7,8 @@
  * the authoring layer is always seconds and beats; {@link beatGrid} owns the
  * frame conversion together with the engine.
  */
-import { Film, colorToken, glow, grain, shape, text } from '@wae/open-cut';
-import type { Onset, Vowel } from '@wae/open-cut';
+import { Film, colorToken, glow, grain, projectAccents, shape, text } from '@wae/open-cut';
+import type { NoteInput, Onset, Vowel } from '@wae/open-cut';
 
 import { cameraById, paletteBackground, paletteById, paletteDesign, textStyleById } from './presets.js';
 import type { MvCamera, MvPalette, MvTextStyle } from './presets.js';
@@ -23,6 +23,15 @@ export interface BeatGrid {
     barFrames: number;
     secondsOf(beats: number): number;
     framesOf(beats: number): number;
+    /** Reuse a motif at an absolute beat. Tempo changes use project beats.
+     *  The performed offset moves the sound without moving the image. */
+    phrase(
+        start: number,
+        notes: readonly (Omit<NoteInput, 'at' | 'onset' | 'duration'> & {
+            beat: number; beats: number; offsetMs?: number; attackMs?: number;
+        })[],
+        options?: { phase?: number; transpose?: number; changes?: readonly { beat: number; bpm: number }[] },
+    ): NoteInput[];
     /** Snap an accent and its preparation/release to the same absolute grid.
      * Lead and tail are beats. Phase is the song's downbeat in film seconds. */
     cue(beat: number, options?: { lead?: number; tail?: number; phase?: number }): {
@@ -53,6 +62,23 @@ export function beatGrid(bpm: number, fps: number): BeatGrid {
         barFrames: beatSeconds * 4 * fps,
         secondsOf: (beats) => beats * beatSeconds,
         framesOf: (beats) => Math.round(beats * beatSeconds * fps),
+        phrase(start, notes, { phase = 0, transpose = 0, changes = [] } = {}) {
+            if (!Number.isInteger(transpose)) throw new RangeError('transpose must be an integer');
+            const bounds = notes.flatMap(({ beat, beats, offsetMs, attackMs }) => {
+                if (!(beats > 0)) throw new RangeError('phrase length must be positive');
+                return [{ beat: start + beat, offsetMs, attackMs }, { beat: start + beat + beats }];
+            });
+            const times = projectAccents({ tempo: [{ beat: 0, bpm }, ...changes], fps, phase }, bounds);
+            return notes.map(({ beat, beats, offsetMs, attackMs, ...voice }, i) => {
+                const { contact, onset } = times[i * 2]!;
+                const duration = times[i * 2 + 1]!.contact - contact;
+                const note = voice.note === undefined ? undefined : voice.note + transpose;
+                if (note !== undefined && (!Number.isInteger(note) || note < 0 || note > 127)) {
+                    throw new RangeError('phrase pitch outside the MIDI range');
+                }
+                return { ...voice, note, at: Math.max(0, contact), onset, duration };
+            });
+        },
         cue(beat, { lead = 0, tail = 1, phase = 0 } = {}) {
             if (![beat, lead, tail, phase].every(Number.isFinite) || lead < 0 || tail <= 0) {
                 throw new RangeError('beatGrid.cue: expected finite times, non-negative lead and positive tail');
