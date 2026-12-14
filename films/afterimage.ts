@@ -279,14 +279,25 @@ export const original = { notes, sfx: [
     { at: grid.cue(30).hit, kind: 'impact', duration: 0.8, volume: 0.24 },
 ] as SfxInput[] };
 export const arrangement = needleDrop();
-film.audio(arrangement);
+// Isolate timbre from arrangement. Keep every event, level and visual cue.
+export const performance = {
+    ...arrangement,
+    notes: arrangement.notes.map((n): NoteInput => ({
+        ...n,
+        instrument: n.instrument === 'kick' ? 'membrane-kick' : n.instrument === 'bass' ? 'glide-bass'
+            : n.instrument === 'pluck' ? 'finger-pluck' : n.instrument,
+    })),
+};
+film.audio(performance);
 export default film;
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-    if (process.argv.includes('--original')) film.audio(original);
+    const baseline = process.argv.includes('--original');
+    if (baseline) film.audio(original);
+    else if (process.argv.includes('--arrangement')) film.audio(arrangement);
     if (process.argv.includes('--stems')) {
         const base = process.argv[2] ?? 'afterimage.mp4';
         film.renderAudio(base + '.mix.wav');
-        for (const track of ["drums","bass","lead","chords","needle"]) {
+        for (const track of baseline ? ['notes', 'sfx'] : ['drums', 'bass', 'lead', 'chords', 'needle']) {
             film.renderAudio(base + '.' + track + '.wav', { solo: [track] });
         }
         film.renderAudio(base + '.excerpt.wav', { startFrame: 96, endFrame: 288, loudnessTargetLufs: -16, limiterCeilingDb: -1.8 });
