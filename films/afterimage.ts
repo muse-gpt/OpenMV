@@ -5,6 +5,7 @@
  * --pickup and --downbeat move just the first bass note of bar five.
  * node films/afterimage.ts out/return --compare  (four 4–12 s excerpts)
  * node films/afterimage.ts out/slide --slides  (direct, short and long bass arrivals)
+ * node films/afterimage.ts out/needle --needle  (isolate the physical layers of the pickup)
  * Original instrumental and animated print. No input assets.
  */
 import { pathToFileURL } from 'node:url';
@@ -344,6 +345,9 @@ export function slideTake(seconds: number) {
         }),
     };
 }
+export function needleTake(layers: NonNullable<SfxInput['layers']>) {
+    return { ...foley, sfx: foley.sfx.map(event => event.kind === 'stylus' ? { ...event, layers } : event) };
+}
 film.audio(foley);
 film.production({ shots: [
     { id: 'contact', scene: 'drop-the-needle', panels: [
@@ -378,7 +382,24 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     else if (process.argv.includes('--pickup')) film.audio(rhythmTake('pickup'));
     else if (process.argv.includes('--downbeat')) film.audio(rhythmTake('downbeat'));
     else if (process.argv.includes('--slide')) film.audio(slideTake(0.065));
-    if (process.argv.includes('--slides')) {
+    else if (process.argv.includes('--light-touch')) film.audio(needleTake({ rebound: 0.26, surface: 0.45 }));
+    if (process.argv.includes('--needle')) {
+        const base = process.argv[2] ?? 'needle';
+        const layers = {
+            contact: { contact: 1, rebound: 0, surface: 0 },
+            rebound: { contact: 0, rebound: 1, surface: 0 },
+            surface: { contact: 0, rebound: 0, surface: 1 },
+        };
+        for (const [name, levels] of Object.entries(layers)) {
+            const take = needleTake(levels);
+            // Exclude the separate electronic glitches on this track from the physical stems.
+            film.audio({ ...take, sfx: take.sfx.filter(s => s.kind === 'stylus') })
+                .renderAudio(base + '-' + name + '.wav', { solo: ['needle'], dry: true });
+        }
+        for (const [name, take] of Object.entries({ E: foley, light: needleTake({ rebound: 0.26, surface: 0.45 }), contactOnly: needleTake(layers.contact) })) {
+            film.audio(take).renderAudio(base + '-' + name + '.wav', { loudnessTargetLufs: -18, limiterCeilingDb: -1.8 });
+        }
+    } else if (process.argv.includes('--slides')) {
         const base = process.argv[2] ?? 'slide';
         for (const [name, seconds] of Object.entries({ direct: 0, short: 0.065, long: 0.22 })) {
             const range = { startFrame: 144, endFrame: 312 };
