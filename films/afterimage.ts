@@ -4,6 +4,7 @@
  * Default: Foley reference. --kick changes the bass sidechain alone.
  * --pickup and --downbeat move just the first bass note of bar five.
  * node films/afterimage.ts out/return --compare  (four 4–12 s excerpts)
+ * node films/afterimage.ts out/slide --slides  (direct, short and long bass arrivals)
  * Original instrumental and animated print. No input assets.
  */
 import { pathToFileURL } from 'node:url';
@@ -327,6 +328,22 @@ export function rhythmTake(entry: 'original' | 'pickup' | 'downbeat') {
         ? { ...strip, duck: ['kick', strip.duck[1]] as [string, number] } : strip);
     return { ...foley, notes, mix: { ...foley.mix, tracks } };
 }
+// Keep the downbeat and drum key fixed. Approach the three long answers from
+// a fourth below, then land on the same written root. Short notes stay dry.
+export function slideTake(seconds: number) {
+    const take = rhythmTake('downbeat');
+    return {
+        ...take,
+        notes: take.notes.map((n): NoteInput => {
+            if (n.track !== 'bass' || n.duration! < 0.4 || n.at < 8 || n.at >= 12) return n;
+            const target = n.note!;
+            const expression = seconds === 0 ? [{ at: 0, note: target }] : [
+                { at: 0, note: target - 5 }, { at: seconds, note: target },
+            ];
+            return { ...n, expression };
+        }),
+    };
+}
 film.audio(foley);
 film.production({ shots: [
     { id: 'contact', scene: 'drop-the-needle', panels: [
@@ -360,7 +377,17 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     else if (process.argv.includes('--kick')) film.audio(rhythmTake('original'));
     else if (process.argv.includes('--pickup')) film.audio(rhythmTake('pickup'));
     else if (process.argv.includes('--downbeat')) film.audio(rhythmTake('downbeat'));
-    if (process.argv.includes('--compare')) {
+    else if (process.argv.includes('--slide')) film.audio(slideTake(0.065));
+    if (process.argv.includes('--slides')) {
+        const base = process.argv[2] ?? 'slide';
+        for (const [name, seconds] of Object.entries({ direct: 0, short: 0.065, long: 0.22 })) {
+            const range = { startFrame: 144, endFrame: 312 };
+            film.audio(slideTake(seconds)).renderAudio(base + '-' + name + '.wav', {
+                ...range, loudnessTargetLufs: -18, limiterCeilingDb: -1.8,
+            });
+            film.renderAudio(base + '-' + name + '-solo.wav', { ...range, solo: ['bass'], dry: true });
+        }
+    } else if (process.argv.includes('--compare')) {
         const base = process.argv[2] ?? 'return';
         const takes = { E: foley, kick: rhythmTake('original'), pickup: rhythmTake('pickup'), downbeat: rhythmTake('downbeat') };
         for (const [name, take] of Object.entries(takes)) {
