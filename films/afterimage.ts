@@ -1,6 +1,6 @@
 /**
  * AFTERIMAGE • eight bars for a record, an eye and a vibrating string.
- * node films/afterimage.ts [output.mp4] [--original | --arrangement | --dry] [--stems]
+ * node films/afterimage.ts [output.mp4] [--original | --arrangement | --dry | --mix] [--stems]
  * Original instrumental and animated print. No input assets.
  */
 import { pathToFileURL } from 'node:url';
@@ -300,13 +300,22 @@ export const mix = {
         ],
     },
 };
-film.audio(mix);
+// Keep the room, gain and score fixed for the Foley comparison.
+export const foley = {
+    ...mix,
+    sfx: mix.sfx.map((event): SfxInput => {
+        if (event.kind === 'tick') return { ...event, kind: 'stylus' };
+        return event;
+    }),
+};
+film.audio(foley);
 export default film;
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
     const baseline = process.argv.includes('--original');
     if (baseline) film.audio(original);
     else if (process.argv.includes('--arrangement')) film.audio(arrangement);
     else if (process.argv.includes('--dry')) film.audio(performance);
+    else if (process.argv.includes('--mix')) film.audio(mix);
     if (process.argv.includes('--stems')) {
         const base = process.argv[2] ?? 'afterimage.mp4';
         film.renderAudio(base + '.mix.wav');
