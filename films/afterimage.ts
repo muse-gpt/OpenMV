@@ -5,7 +5,7 @@
  */
 import { pathToFileURL } from 'node:url';
 import { Film, grain, path, shape } from '@wae/open-cut';
-import type { ItemInput, NoteInput, InstrumentName } from '@wae/open-cut';
+import type { ItemInput, NoteInput, InstrumentName, SfxInput } from '@wae/open-cut';
 import { beatGrid } from '@wae/open-mv';
 
 const grid = beatGrid(120, 24);
@@ -215,13 +215,83 @@ plate('afterimage', 24, violet, (b, k, s) => {
     }
     return items;
 });
-film.audio({ bgm: null, notes, sfx: [
+// Keep the print's original kick and clap marks fixed while auditioning a new take.
+function needleDrop() {
+    const notes: NoteInput[] = [];
+    function hit(track: string, beat: number, instrument: InstrumentName, note: number, length: number,
+        velocity: number, pan = 0, tone = 0.42) {
+        notes.push({ track, instrument, note, at: grid.secondsOf(beat), duration: grid.secondsOf(length),
+            velocity, pan, tone, seed: Math.round(beat * 48) + note });
+    }
+    // A short question. Its answer arrives late, with a different last interval each time.
+    const line: [number, number, number, number][] = [
+        [0.5, 69, 0.35, 0.43], [0.875, 72, 0.2, 0.29], [1.75, 74, 0.82, 0.48],
+        [3.25, 65, 0.3, 0.33], [3.5, 69, 0.45, 0.34], [4.5, 72, 0.67, 0.43], [5.75, 69, 0.33, 0.31],
+    ];
+    for (let phrase = 0; phrase < 4; phrase++) {
+        const t = phrase * 8;
+        for (const [beat, key, len, strength] of line) {
+            if (phrase === 3 && beat > 3.5) continue;
+            const pitch = phrase === 2 && beat >= 3 ? key + 5 : key;
+            hit('lead', t + beat, 'pluck', pitch, len, strength, -0.13, 0.6);
+            if (beat === 1.75 || beat === 4.5) hit('chords', t + beat + 0.375, 'keys', pitch, 0.67, 0.14, 0.65);
+        }
+        if (phrase !== 1) hit('lead', t + 6, 'keys', [65, 62, 72, 62][phrase]!, 1.46, 0.39, 0.12);
+    }
+    for (let bar = 0; bar < 8; bar++) {
+        const b = bar * 4;
+        const root = roots[bar]!;
+        const short = bar === 3 || bar === 7;
+        for (const beat of kicks.filter(k => k >= b && k < b + 4)) {
+            hit('drums', beat, 'kick', 36, 0.51, beat === b ? 0.82 : 0.63);
+        }
+        for (const beat of claps.filter(k => k >= b && k < b + 4)) {
+            hit('drums', beat, 'clap', 60, 0.37, 0.36, 0.18);
+            hit('drums', beat, 'rim', 54, 0.21, 0.24, -0.26);
+        }
+        for (const step of (short ? [2, 5] : bar === 0 ? [6, 14] : [2, 5, 6, 10, 14, 15])) {
+            hit('drums', b + step / 4, step === 14 ? 'hat-open' : 'hat-closed', 62,
+                step === 14 ? 0.36 : 0.16, step % 2 ? 0.09 : 0.2, step % 2 ? -0.58 : 0.47);
+        }
+        if (bar !== 0) hit('bass', b + 0.25, 'bass', root, short ? 0.42 : 0.81, 0.53, 0, 0.21);
+        hit('bass', b + (bar % 2 ? 1.75 : 1.25), 'bass', short ? root : root + 12, short ? 0.23 : 0.39, 0.39);
+        if (!short) {
+            hit('bass', b + (bar % 2 ? 3 : 2.75), 'bass', root, bar % 2 ? 0.37 : 0.94, 0.51);
+            const chord = [[53, 60], [52, 57], [53, 62], [], [53, 64], [57, 64], [53, 60]][bar]!;
+            chord.forEach((key, i) => hit('chords', b + 1.25 + i / 8, 'keys', key, 1.35, 0.24, i ? 0.61 : -0.55));
+        }
+    }
+    hit('lead', 28.25, 'marimba', 69, 0.62, 0.47, -0.19);
+    hit('lead', 29, 'marimba', 65, 0.66, 0.37, 0.23);
+    const sfx: SfxInput[] = [
+        { track: 'needle', at: 0, kind: 'tick', pitch: 0.64, duration: 0.14, volume: 0.32, pan: -0.32 },
+        { track: 'needle', at: 0.08, kind: 'glitch', duration: 0.12, brightness: 0.2, volume: 0.09, pan: 0.46 },
+        { track: 'needle', at: 6.78, kind: 'tick', volume: 0.12, duration: 0.13, pitch: 0.7, pan: 0.36 },
+        { track: 'needle', at: 15.42, kind: 'glitch', duration: 0.2, volume: 0.085, brightness: 0.17, pan: -0.35 },
+        { track: 'needle', at: 15.63, kind: 'tick', pitch: 0.64, duration: 0.12, volume: 0.27, pan: 0.26 },
+    ];
+    return { notes, sfx };
+}
+
+export const original = { notes, sfx: [
     { at: grid.cue(14).hit, kind: 'riser', duration: grid.secondsOf(2), volume: 0.16 },
     { at: grid.cue(16).hit, kind: 'sub', duration: 0.6, volume: 0.23 },
     { at: grid.cue(30).hit, kind: 'impact', duration: 0.8, volume: 0.24 },
-] });
+] as SfxInput[] };
+export const arrangement = needleDrop();
+film.audio(arrangement);
 export default film;
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-    const result = film.render(process.argv[2] ?? 'afterimage.mp4', { audioCodec: 'aac', loudnessTargetLufs: -16, limiterCeilingDb: -1.8 });
-    console.log(result.out, result.frames, result.seconds);
+    if (process.argv.includes('--original')) film.audio(original);
+    if (process.argv.includes('--stems')) {
+        const base = process.argv[2] ?? 'afterimage.mp4';
+        film.renderAudio(base + '.mix.wav');
+        for (const track of ["drums","bass","lead","chords","needle"]) {
+            film.renderAudio(base + '.' + track + '.wav', { solo: [track] });
+        }
+        film.renderAudio(base + '.excerpt.wav', { startFrame: 96, endFrame: 288, loudnessTargetLufs: -16, limiterCeilingDb: -1.8 });
+    } else {
+        const result = film.render(process.argv[2] ?? 'afterimage.mp4', { audioCodec: 'aac', loudnessTargetLufs: -16, limiterCeilingDb: -1.8 });
+        console.log(result.out, result.frames, result.seconds);
+    }
 }
