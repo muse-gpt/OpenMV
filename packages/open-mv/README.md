@@ -28,6 +28,12 @@ open-mv version
 
 - `analyze` prints BPM, beat offset and the detected sections. `--out` stores the
   same profile JSON so a reviewed tempo and section list can be reused.
+  The estimate assumes a steady tempo and four beats per bar. Check the pulse
+  against the recording before fixing the cuts. Keep pickups and tails in the
+  outer sections when editing the profile.
+- `planGrid(plan)` applies the reviewed beat offset to cues and phrases.
+  Duration conversions stay relative. Imported songs play without guide hits
+  by default. Pass `{ hits: true }` to `compileSongMv` to audition the grid.
 - `plan` prints the storyboard without rendering. `--profile` reads a stored
   analyse profile instead of re-reading the WAV, and `--sections` overrides the
   detected sections with a hand-corrected list. `--out` writes the plan that

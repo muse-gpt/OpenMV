@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { Film, beatGrid, compileSongMv, lyricMv, planSongMv, withShotMedia } from '../dist/index.js';
+import { Film, analyzeWav, beatGrid, compileSongMv, lyricMv, planGrid, planSongMv, withShotMedia } from '../dist/index.js';
 
 test('a reviewed song renders and solos the backing track through the MV package', () => {
     const dir = mkdtempSync(join(tmpdir(), 'mv-film-'));
@@ -77,6 +77,42 @@ function profile(src?: string): SongProfile {
 function plan(song = profile()) {
     return planSongMv({ song, fps: 30, width: 320, height: 180, lines: ['one', 'two', 'three'] });
 }
+
+test('syncopated transitions do not become the tempo of the Afterimage score', async () => {
+    const { default: film } = await import('../../../films/afterimage.ts');
+    const dir = mkdtempSync(join(tmpdir(), 'mv-syncopation-'));
+    const wav = join(dir, 'mix.wav');
+    try {
+        film.renderAudio(wav);
+        const song = analyzeWav(wav);
+        assert.ok(Math.abs(song.bpm - 120) <= 0.2);
+        assert.ok(song.beatOffsetSeconds < 1 / 24);
+        assert.equal(song.sections[0]?.start, 0);
+        assert.equal(song.sections.at(-1)?.end, 16);
+        const review = planSongMv({ song, lines: [{ at: 0, text: 'pickup' }, { at: 15.8, text: 'tail' }] });
+        assert.equal(review.shots.at(-1)?.lines.at(-1)?.text, 'tail');
+    } finally {
+        rmSync(wav, { force: true });
+        rmdirSync(dir);
+    }
+});
+
+test('a reviewed beat offset moves optional guide hits, phrases and drums without shifting lyrics', () => {
+    const song = { ...profile('song.wav'), beatOffsetSeconds: 0.173 };
+    const reviewed = plan(song);
+    const grid = planGrid(reviewed);
+    assert.equal(grid.cue(0).hitFrame, 5);
+    assert.equal(grid.cue(4).hitFrame, 65);
+    assert.equal(grid.secondsOf(4), 2);
+    assert.equal(grid.phrase(0, [{ beat: 0, beats: 1, instrument: 'keys' }])[0]?.onset, 0.173);
+    const clean = compileSongMv(reviewed).toProject();
+    assert.deepEqual(clean.audio?.sfx, []);
+    const guide = compileSongMv(reviewed, { hits: true, drums: 'lofi' }).toProject();
+    assert.equal(guide.audio?.patterns?.[0]?.at, 5);
+    assert.equal(guide.audio?.sfx?.[0]?.onset, 0.173);
+    assert.deepEqual(guide.scenes, clean.scenes);
+    assert.deepEqual(guide.audio?.clips, clean.audio?.clips);
+});
 
 test('repeated transitions do not pull later song sections forward', () => {
     const film = compileSongMv(plan(profile('song.wav')), { transitionSeconds: 1, hits: false, drums: null });

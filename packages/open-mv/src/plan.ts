@@ -198,7 +198,7 @@ export function withShotMedia(plan: SongMvPlan, media: Record<string, ShotMedia>
 export interface CompileOptions {
     /** Grain strength, 0 disables it (default 0.06). */
     grain?: number;
-    /** Place hit sounds at bar starts and chorus entries (default on). */
+    /** Opt in to guide hits at bar starts and chorus entries. */
     hits?: boolean;
     /** BGM volume; `null` disables it (default 0.1). */
     bgm?: number | null;
@@ -223,7 +223,7 @@ export interface CompileOptions {
 /** Compiles the script into a Film; picture, mixing and encoding belong to the shared renderer. */
 export function compileSongMv(plan: SongMvPlan, options: CompileOptions = {}): Film {
     const palette = paletteById(plan.palette);
-    const grid = beatGrid(plan.song.bpm, plan.fps);
+    const grid = planGrid(plan);
     const grainStrength = options.grain ?? 0.06;
     const film = new Film({ width: plan.width, height: plan.height, fps: plan.fps }).design(paletteDesign(palette));
 
@@ -328,12 +328,13 @@ export function compileSongMv(plan: SongMvPlan, options: CompileOptions = {}): F
         });
     }
 
-    const sfx: Array<{ at: number; kind: 'tick' | 'impact' | 'riser'; volume: number }> = [];
-    if (options.hits ?? true) {
+    const sfx: Array<{ at: number; onset?: number; kind: 'tick' | 'impact' | 'riser'; volume: number }> = [];
+    if (options.hits) {
         const barSeconds = grid.barSeconds;
-        const bars = Math.floor(plan.song.durationSeconds / barSeconds);
+        const bars = Math.ceil((plan.song.durationSeconds - grid.phase) / barSeconds);
         for (let bar = 0; bar < bars; bar++) {
-            sfx.push({ at: bar * barSeconds, kind: 'tick', volume: 0.1 });
+            const at = grid.phase + bar * barSeconds;
+            if (Math.round(at * fps) < songEndFrame) sfx.push({ at, onset: at, kind: 'tick', volume: 0.1 });
         }
         for (const shot of plan.shots) {
             if (shot.section.kind === 'chorus') {
@@ -381,7 +382,7 @@ export function compileSongMv(plan: SongMvPlan, options: CompileOptions = {}): F
             : {}),
         ...(drums
             ? {
-                  patterns: drumSegments(drums, plan.song.bpm, plan.song.durationSeconds, grid.barSeconds, 0.75),
+                  patterns: drumSegments(drums, plan.song.bpm, plan.song.durationSeconds, grid.barSeconds, 0.75, grid.phase),
               }
             : {}),
         ...(voice
@@ -550,5 +551,5 @@ function cameraOf(id: string) {
 
 /** For callers to verify: the beat grid the script actually uses. */
 export function planGrid(plan: SongMvPlan): BeatGrid {
-    return beatGrid(plan.song.bpm, plan.fps);
+    return beatGrid(plan.song.bpm, plan.fps, plan.song.beatOffsetSeconds);
 }

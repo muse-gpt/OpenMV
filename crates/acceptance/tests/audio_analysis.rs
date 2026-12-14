@@ -53,6 +53,23 @@ use media_audio::*;
     }
 
     #[test]
+    fn phased_clicks_keep_real_tempo_pickups_and_final_partial_bar() {
+        for rate in [8000, 44100, 48000] {
+            for bpm in [72.0, 80.0, 120.0, 137.0, 160.0] {
+                let mut signal = vec![0.0; (0.173 * rate as f64).round() as usize];
+                signal.extend(click_track(rate, 16.25, bpm, &[]));
+                let p = analyze_mono(&signal, rate).unwrap();
+                assert!((p.bpm - bpm).abs() < 0.4, "{rate} Hz, {bpm} BPM: {p:?}");
+                assert!((p.beat_offset_seconds - 0.173).abs() < 0.020, "{rate} Hz, {bpm} BPM: {p:?}");
+                assert_eq!(p.sections[0].start, 0.0);
+                assert_eq!(p.sections.last().unwrap().end, p.duration_seconds);
+                assert!(p.sections.windows(2).all(|pair| pair[0].end == pair[1].start));
+            }
+        }
+        assert!(analyze_mono(&vec![0.0; 8000], 8000).is_err());
+    }
+
+    #[test]
     fn short_audio_is_rejected() {
         let error = analyze_mono(&vec![0.0; 4_000], 8_000).expect_err("under one second");
         assert_eq!(error.code(), "invalid_input");

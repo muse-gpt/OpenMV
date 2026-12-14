@@ -15,6 +15,8 @@ import type { MvCamera, MvPalette, MvTextStyle } from './presets.js';
 
 /** Beat grid: the single owner of BPM-to-frame conversion. */
 export interface BeatGrid {
+    /** Film time of beat zero. Duration conversions never include this offset. */
+    phase: number;
     fps: number;
     bpm: number;
     beatSeconds: number;
@@ -45,7 +47,8 @@ export interface BeatGrid {
 }
 
 /** Builds a beat grid from BPM and frame rate (4/4, four beats per bar). */
-export function beatGrid(bpm: number, fps: number): BeatGrid {
+export function beatGrid(bpm: number, fps: number, origin = 0): BeatGrid {
+    if (!Number.isFinite(origin) || origin < 0) throw new RangeError('beatGrid: expected a non-negative phase');
     if (!Number.isFinite(bpm) || bpm <= 0) {
         throw new Error(`beatGrid: bpm must be positive, got ${bpm}`);
     }
@@ -54,6 +57,7 @@ export function beatGrid(bpm: number, fps: number): BeatGrid {
     }
     const beatSeconds = 60 / bpm;
     return {
+        phase: origin,
         fps,
         bpm,
         beatSeconds,
@@ -62,7 +66,7 @@ export function beatGrid(bpm: number, fps: number): BeatGrid {
         barFrames: beatSeconds * 4 * fps,
         secondsOf: (beats) => beats * beatSeconds,
         framesOf: (beats) => Math.round(beats * beatSeconds * fps),
-        phrase(start, notes, { phase = 0, transpose = 0, changes = [] } = {}) {
+        phrase(start, notes, { phase = origin, transpose = 0, changes = [] } = {}) {
             if (!Number.isInteger(transpose)) throw new RangeError('transpose must be an integer');
             const bounds = notes.flatMap(({ beat, beats, offsetMs, attackMs }) => {
                 if (!(beats > 0)) throw new RangeError('phrase length must be positive');
@@ -79,7 +83,7 @@ export function beatGrid(bpm: number, fps: number): BeatGrid {
                 return { ...voice, note, at: Math.max(0, contact), onset, duration };
             });
         },
-        cue(beat, { lead = 0, tail = 1, phase = 0 } = {}) {
+        cue(beat, { lead = 0, tail = 1, phase = origin } = {}) {
             if (![beat, lead, tail, phase].every(Number.isFinite) || lead < 0 || tail <= 0) {
                 throw new RangeError('beatGrid.cue: expected finite times, non-negative lead and positive tail');
             }
@@ -244,7 +248,7 @@ export function lyricMv(options: LyricMvOptions): Film {
     const sfx: Array<{ at: number; kind: 'tick' | 'impact'; volume: number }> = options.hits
         ? lineStarts.map((at) => ({ at, kind: 'tick' as const, volume: 0.16 }))
         : [];
-    if (options.title) {
+    if (options.title && options.hits) {
         sfx.push({ at: 0, kind: 'impact' as const, volume: 0.4 });
     }
     // Title impact is appended after line hits above; keep the serialized
@@ -284,12 +288,12 @@ export function lyricMv(options: LyricMvOptions): Film {
 }
 
 /** Split a long song into contracted pattern placements of at most 32 bars. */
-export function drumSegments(preset: string, bpm: number, duration: number, barSeconds: number, volume: number) {
-    const totalBars = Math.max(1, Math.ceil(duration / barSeconds));
+export function drumSegments(preset: string, bpm: number, duration: number, barSeconds: number, volume: number, phase = 0) {
+    const totalBars = Math.ceil((duration - phase) / barSeconds);
     const segments = [];
     for (let first = 0; first < totalBars; first += 32) {
         const bars = Math.min(32, totalBars - first);
-        segments.push({ at: first * barSeconds, preset, bpm, bars, volume });
+        segments.push({ at: phase + first * barSeconds, preset, bpm, bars, volume });
     }
     return segments;
 }
