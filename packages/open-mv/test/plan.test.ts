@@ -1,10 +1,53 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, rmdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, rmdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { Film, analyzeWav, beatGrid, compileSongMv, lyricMv, planGrid, planSongMv, withShotMedia } from '../dist/index.js';
+import { Film, analyzeWav, beatGrid, compileSongMv, instance, lyricMv, planGrid, planSongMv, shape, withShotMedia } from '../dist/index.js';
+
+test('an artwork edit refreshes its shots and overlap but reuses the unrelated preview', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mv-preview-scope-'));
+    const out = join(dir, 'preview.mp4');
+    const previews = join(dir, 'previews');
+    const fps = 24;
+    const box = { x: 0.5, y: 0.5, w: 1, h: 1, fadeIn: 0, fadeOut: 0 };
+    const place = () => instance({ ...box, component: 'art', projectOrigin: 0, dur: 4 / fps });
+    const film = (color: string) => new Film({ width: 64, height: 64, fps })
+        .component('art', [shape({ ...box, shape: 'rect', color, dur: 11 / fps })])
+        .scene({ duration: 4 / fps, items: [place()] })
+        .scene({ duration: 4 / fps, transition: { kind: 'crossfade', duration: 1 / fps }, items: [] })
+        .scene({ duration: 4 / fps, items: [place()] });
+    const ranges = [[0, 3], [3, 4], [4, 7], [7, 11]] as const;
+    const render = (source: Film, [start, end]: readonly [number, number]) => {
+        const stats = source.previewRange(start, end, out, { cacheDir: dir }) as ReturnType<Film['previewRange']> & {
+            cached: boolean; requestProjectHash: string;
+        };
+        return { stats, bytes: readFileSync(out) };
+    };
+    try {
+        const original = film('#ff0000');
+        const revised = film('#0000ff');
+        const before = ranges.map(range => render(original, range));
+        const after = ranges.map(range => render(revised, range));
+        assert.deepEqual(before.map(entry => entry.stats.cached), [false, false, false, false]);
+        assert.deepEqual(after.map(entry => entry.stats.cached), [false, false, true, false]);
+        for (const i of [0, 1, 3]) assert.notDeepEqual(after[i]!.bytes, before[i]!.bytes);
+        const reused = after[2]!;
+        assert.deepEqual(reused.bytes, before[2]!.bytes);
+        assert.equal(reused.stats.projectHash, before[2]!.stats.projectHash);
+        assert.notEqual(reused.stats.projectHash, reused.stats.requestProjectHash);
+        assert.equal(reused.stats.requestProjectHash, after[0]!.stats.projectHash);
+        assert.throws(() => render(film('invalid-color'), ranges[2]), /color/i);
+    } finally {
+        if (existsSync(previews)) {
+            for (const file of readdirSync(previews)) rmSync(join(previews, file));
+            rmdirSync(previews);
+        }
+        rmSync(out, { force: true });
+        rmdirSync(dir);
+    }
+});
 
 test('a reviewed song renders and solos the backing track through the MV package', () => {
     const dir = mkdtempSync(join(tmpdir(), 'mv-film-'));
