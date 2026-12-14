@@ -49,6 +49,36 @@ test('an artwork edit refreshes its shots and overlap but reuses the unrelated p
     }
 });
 
+test('the MV package restores room state from a prepared audition index', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mv-seek-'));
+    const out = join(dir, 'mix.wav');
+    const film = new Film({ width: 320, height: 180, fps: 24 });
+    film.scene({ duration: 2, items: [] });
+    film.audio({ notes: [{ track: 'score', instrument: 'kick', at: 0.25, duration: 0.2 }],
+        mix: { size: 0.5, tail: 1.4, tracks: [{ track: 'score', send: 0.6 }] } });
+    try {
+        film.renderAudio(out);
+        const full = readFileSync(out);
+        const session = film.openAudioAudition();
+        try {
+            const strideFrames = session.sampleRate / 2;
+            const report = session.prepareSeekIndex({ strideFrames });
+            assert.deepEqual(report, { checkpoints: 3, processedFrames: 3 * strideFrames, maxHistoryFrames: strideFrames - 1 });
+            for (const startFrame of [36, 12]) {
+                const read = session.read(out, { startFrame, endFrame: startFrame + 6 });
+                assert.equal(read.processedStart, startFrame * session.sampleRate / 24);
+                assert.deepEqual(readFileSync(out).subarray(44), full.subarray(44 + read.processedStart * 8, 44 + read.processedEnd * 8));
+                if (startFrame === 12) assert.ok(read.preview.peaks.some(peak => peak > 0));
+            }
+        } finally {
+            session.close();
+        }
+    } finally {
+        rmSync(out, { force: true });
+        rmdirSync(dir);
+    }
+});
+
 test('a reviewed song renders and solos the backing track through the MV package', () => {
     const dir = mkdtempSync(join(tmpdir(), 'mv-film-'));
     const wav = join(dir, 'phrase.wav');
