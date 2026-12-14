@@ -5,6 +5,8 @@ target/
 *.node
 *.mp4
 *.wav
+/out/*-listen.html
+/out/*-foley.html
 *.png
 .DS_Store
 *.log
