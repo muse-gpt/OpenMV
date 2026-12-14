@@ -1,6 +1,6 @@
 /**
  * AFTERIMAGE • eight bars for a record, an eye and a vibrating string.
- * node films/afterimage.ts [output.mp4]
+ * node films/afterimage.ts [output.mp4] [--original | --arrangement | --dry] [--stems]
  * Original instrumental and animated print. No input assets.
  */
 import { pathToFileURL } from 'node:url';
@@ -288,17 +288,32 @@ export const performance = {
             : n.instrument === 'pluck' ? 'finger-pluck' : n.instrument,
     })),
 };
-film.audio(performance);
+export const mix = {
+    ...performance,
+    mix: {
+        size: 0.19, tail: 0.38,
+        tracks: [
+            { track: 'bass', gain: 0.87, duck: ['drums', 3.4] as [string, number] },
+            { track: 'chords', gain: 1.13, send: 0.31 },
+            { track: 'lead', gain: 1.25, send: 0.23 },
+            { track: 'needle', send: 0.12 },
+        ],
+    },
+};
+film.audio(mix);
 export default film;
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
     const baseline = process.argv.includes('--original');
     if (baseline) film.audio(original);
     else if (process.argv.includes('--arrangement')) film.audio(arrangement);
+    else if (process.argv.includes('--dry')) film.audio(performance);
     if (process.argv.includes('--stems')) {
         const base = process.argv[2] ?? 'afterimage.mp4';
         film.renderAudio(base + '.mix.wav');
+        film.renderAudio(base + '.dry.wav', { dry: true });
+        film.renderAudio(base + '.no-fx.wav', { mute: baseline ? ['sfx'] : ['needle'] });
         for (const track of baseline ? ['notes', 'sfx'] : ['drums', 'bass', 'lead', 'chords', 'needle']) {
-            film.renderAudio(base + '.' + track + '.wav', { solo: [track] });
+            film.renderAudio(base + '.' + track + '.wav', { solo: [track], dry: true });
         }
         film.renderAudio(base + '.excerpt.wav', { startFrame: 96, endFrame: 288, loudnessTargetLufs: -16, limiterCeilingDb: -1.8 });
     } else {
