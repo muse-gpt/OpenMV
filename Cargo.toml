@@ -16,15 +16,15 @@ serde_json = "1"
 serde = { version = "1", features = ["derive"] }
 # Cross-repo git dependencies must pin the full 40-character revision.
 wae = { git = "https://github.com/doki-land/wae-framework.git", rev = "f92f818fde7174154d77a87b55a5e44b367034c9" }
-film-host = { git = "https://github.com/muse-gpt/OpenCut.git", rev = "eb280f61fbb8c631e9421ca270205c2543b7df55" }
+film-host = { git = "https://github.com/muse-gpt/OpenCut.git", rev = "adc8278f5c0ac4aa898f05fec90760f4102eac7e" }
 # Song analysis and the shared error contract live in the neutral media tree.
 # The revision is pinned to a full 40-character commit so this repo resolves
 # exactly one upstream source.
-media-audio = { git = "https://github.com/oovm/boost.rs.git", rev = "eab6bb664a21cf647ab4924253de301461825e7c" }
-media-types = { git = "https://github.com/oovm/boost.rs.git", rev = "eab6bb664a21cf647ab4924253de301461825e7c" }
-media-render = { git = "https://github.com/oovm/boost.rs.git", rev = "eab6bb664a21cf647ab4924253de301461825e7c", default-features = false, features = ["sfx-export"] }
-media-synthesis = { git = "https://github.com/oovm/boost.rs.git", rev = "eab6bb664a21cf647ab4924253de301461825e7c" }
-media-codec = { git = "https://github.com/oovm/boost.rs.git", rev = "eab6bb664a21cf647ab4924253de301461825e7c" }
+media-audio = { git = "https://github.com/oovm/boost.rs.git", rev = "257d5dd2602c208b695975666dbbe2822545df86" }
+media-types = { git = "https://github.com/oovm/boost.rs.git", rev = "257d5dd2602c208b695975666dbbe2822545df86" }
+media-render = { git = "https://github.com/oovm/boost.rs.git", rev = "257d5dd2602c208b695975666dbbe2822545df86", default-features = false, features = ["sfx-export"] }
+media-synthesis = { git = "https://github.com/oovm/boost.rs.git", rev = "257d5dd2602c208b695975666dbbe2822545df86" }
+media-codec = { git = "https://github.com/oovm/boost.rs.git", rev = "257d5dd2602c208b695975666dbbe2822545df86" }
 
 [profile.release]
 lto = true
