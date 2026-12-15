@@ -118,8 +118,18 @@ test('an NTSC plan carries its exact clock and look through to the compiled film
     assert.throws(() => planSongMv({ song: profile(), rationalFps: [30000, 0] }), RangeError);
 });
 
-test('a nasal coda on a lyric voice syllable reaches the compiled song', () => {
+test('an instrumental phrase compiles onto the bed with its anchor in frames', () => {
     const plan = planSongMv({ song: profile(), lines: ['One'] });
+    const film = compileSongMv(JSON.parse(JSON.stringify(plan)), {
+        phrases: [{ at: 1, instrument: 'bowed-section', notes: [{ at: 0, duration: 0.4, note: 57 }, { at: 0.4, duration: 0.4, note: 60, articulation: 'bow-change' }] }],
+    });
+    const phrase = film.toProject().audio?.phrases?.[0];
+    assert.ok(phrase, 'the phrase reaches the compiled project');
+    assert.ok(phrase.at > 0, 'the placement anchor is compiled from seconds to frames');
+    assert.equal(phrase.notes[1].articulation, 'bow-change');
+});
+
+test('a nasal coda on a lyric voice syllable reaches the compiled song', () => {    const plan = planSongMv({ song: profile(), lines: ['One'] });
     const film = compileSongMv(JSON.parse(JSON.stringify(plan)), {
         voice: { syllables: [{ vowel: 'a', coda: 'ng', pitch: 220, beats: 1 }] },
     });

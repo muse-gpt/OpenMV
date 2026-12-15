@@ -13,7 +13,7 @@
  * structure change does not require rewriting picture code.
  */
 import { Film, colorToken, glow, grain, image, text, video } from './film/index.js';
-import type { ItemInput } from './film/index.js';
+import type { ItemInput, PhraseInput } from './film/index.js';
 
 import { cameraById, paletteBackground, paletteById, paletteDesign, textStyleById } from './presets.js';
 import { beatGrid, drumSegments } from './mv.js';
@@ -339,6 +339,8 @@ export interface CompileOptions {
     /** Fill the film with a drum-groove preset at the song BPM. */
     drums?: string | null;
     voice?: LyricVoiceInput | null;
+    /** Performed instrumental phrases placed on the bed. */
+    phrases?: PhraseInput[];
     /** Optional transition length in seconds; zero/undefined means hard cuts. */
     transitionSeconds?: number;
     /**
@@ -528,6 +530,7 @@ export function compileSongMv(plan: SongMvPlan, options: CompileOptions = {}): F
                   patterns: drumSegments(drums, plan.song.bpm, plan.song.durationSeconds, grid.barSeconds, 0.75, grid.phase),
               }
             : {}),
+        ...(options.phrases?.length ? { phrases: options.phrases } : {}),
         ...(voice
             ? {
                   voice: [

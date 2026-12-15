@@ -8,7 +8,7 @@
  * frame conversion together with the engine.
  */
 import { Film, colorToken, glow, grain, projectAccents, shape, text } from './film/index.js';
-import type { Coda, NoteInput, Onset, Vowel } from './film/index.js';
+import type { Coda, NoteInput, Onset, PhraseInput, Vowel } from './film/index.js';
 
 import { cameraById, paletteBackground, paletteById, paletteDesign, textStyleById } from './presets.js';
 import type { MvCamera, MvPalette, MvTextStyle } from './presets.js';
@@ -141,6 +141,8 @@ export interface LyricMvOptions {
     hits?: boolean;
     /** Synthesized vocal; omitted means picture and BGM only. */
     voice?: LyricVoiceInput | null;
+    /** Performed instrumental phrases placed on the bed. */
+    phrases?: PhraseInput[];
     /** Fill the film with drum-groove segments at `tempoBpm`. */
     drums?: string | null;
     /** Optional transition into each lyric scene, in beats. */
@@ -259,6 +261,7 @@ export function lyricMv(options: LyricMvOptions): Film {
     film.audio({
         bgm: options.bgm === null ? null : { volume: options.bgm ?? 0.12 },
         sfx,
+        ...(options.phrases?.length ? { phrases: options.phrases } : {}),
         ...(drums
             ? {
                   patterns: [
