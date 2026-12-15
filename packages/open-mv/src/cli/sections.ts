@@ -50,7 +50,13 @@ export function readProfile(path: string): SongProfile {
     const beatOffsetSeconds =
         record.beatOffsetSeconds === undefined ? 0 : finite(record.beatOffsetSeconds, `profile ${path}.beatOffsetSeconds`);
     const src = typeof record.src === 'string' && record.src.length > 0 ? record.src : undefined;
-    const base: SongProfile = { bpm, beatsPerBar, durationSeconds, sampleRate, beatOffsetSeconds, sections: [], src };
+    const confidence = record.confidence === undefined ? undefined : finite(record.confidence, `profile ${path}.confidence`);
+    if (confidence !== undefined && (confidence < 0 || confidence > 1)) {
+        throw new Error(`profile ${path}.confidence must be within 0..1, got ${confidence}`);
+    }
+    const analyzer = typeof record.analyzer === 'string' && record.analyzer.length > 0 ? record.analyzer : undefined;
+    const inputDigest = typeof record.inputDigest === 'string' && record.inputDigest.length > 0 ? record.inputDigest : undefined;
+    const base: SongProfile = { bpm, beatsPerBar, durationSeconds, sampleRate, beatOffsetSeconds, sections: [], src, confidence, analyzer, inputDigest };
     return withSectionsFrom(base, record.sections, `profile ${path}`);
 }
 

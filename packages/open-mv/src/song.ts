@@ -37,6 +37,16 @@ export interface SongProfile {
     beatOffsetSeconds: number;
     sections: SongSection[];
     /**
+     * Tempo confidence `0..=1`: how far the best grid leads its nearest rival.
+     * Absent on profiles written by older analyzers, where the value is unknown
+     * rather than zero.
+     */
+    confidence?: number;
+    /** Analyzer version that produced the profile. */
+    analyzer?: string;
+    /** Content digest of the analysed WAV, so a rewritten song is visible. */
+    inputDigest?: string;
+    /**
      * Original PCM WAV used for analysis when known. Plans carry this path so
      * the rendered film can import the actual song instead of replacing it
      * with the synthetic bed. Hand-written profiles may omit it.

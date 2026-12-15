@@ -29,6 +29,12 @@ export interface NativeSongProfile {
     sampleRate: number;
     beatOffsetSeconds: number;
     sections: NativeSongSection[];
+    /** Tempo confidence `0..=1`; absent on profiles from older analyzers. */
+    confidence?: number;
+    /** Analyzer version that produced the profile. */
+    analyzer?: string;
+    /** Content digest of the analysed WAV. */
+    inputDigest?: string;
 }
 
 export interface NativeBinding extends FilmBinding {

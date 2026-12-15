@@ -546,3 +546,15 @@ test('stored analysis profiles preserve the original song path', () => {
     assert.equal(loaded.src, 'absolute-song.wav');
     assert.equal(loaded.sections.length, 3);
 });
+
+test('stored profiles keep tempo provenance and reject an out-of-range confidence', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'open-mv-provenance-'));
+    const path = join(dir, 'profile.json');
+    writeFileSync(path, `${JSON.stringify({ ...profile('song.wav'), confidence: 0.72, analyzer: 'media.audio/profile-v2', inputDigest: 'abc' })}\n`);
+    const loaded = readProfile(path);
+    assert.equal(loaded.confidence, 0.72);
+    assert.equal(loaded.analyzer, 'media.audio/profile-v2');
+    assert.equal(loaded.inputDigest, 'abc');
+    writeFileSync(path, `${JSON.stringify({ ...profile('song.wav'), confidence: 1.5 })}\n`);
+    assert.throws(() => readProfile(path), /confidence must be within 0\.\.1/);
+});
