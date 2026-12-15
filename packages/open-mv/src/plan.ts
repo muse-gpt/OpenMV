@@ -71,6 +71,12 @@ export interface SongShot {
 export interface SongMvPlan {
     song: SongProfile;
     fps: number;
+    /** Exact rational frames per second `[numerator, denominator]` (NTSC: `[30000, 1001]`). */
+    rationalFps?: [number, number];
+    /** Whole-film compositing color space; passed straight to the shared Film. */
+    compositing?: 'stored' | 'linear-srgb';
+    /** Project-level key light for material shading. */
+    light?: { azimuth?: number; elevation: number; intensity?: number };
     width: number;
     height: number;
     palette: string;
@@ -91,13 +97,30 @@ export interface SongMvOptions {
     /** Footage assignments keyed by section id or shot index. */
     media?: Record<string, ShotMedia>;
     fps?: number;
+    /** Exact rational frame rate; `fps` must agree with it when both are given. */
+    rationalFps?: [number, number];
+    /** Whole-film compositing color space (default `stored`). */
+    compositing?: 'stored' | 'linear-srgb';
+    /** Project-level key light for material shading. */
+    light?: { azimuth?: number; elevation: number; intensity?: number };
     width?: number;
     height?: number;
 }
 
 /** Arranges song structure into an MV storyboard script (no rendering). */
 export function planSongMv(options: SongMvOptions): SongMvPlan {
-    const fps = options.fps ?? 30;
+    let rate = options.fps ?? 30;
+    if (options.rationalFps) {
+        const [numerator, denominator] = options.rationalFps;
+        if (!Number.isInteger(numerator) || !Number.isInteger(denominator) || numerator <= 0 || denominator <= 0) {
+            throw new RangeError(`planSongMv: rationalFps needs positive integer parts, got [${numerator}, ${denominator}]`);
+        }
+        rate = numerator / denominator;
+        if (options.fps !== undefined && Math.abs(options.fps - rate) > 0.5) {
+            throw new RangeError(`planSongMv: fps ${options.fps} disagrees with the rational time base ${numerator}/${denominator}`);
+        }
+    }
+    const fps = options.fps ?? Math.round(rate);
     const palette = paletteById(options.palette ?? 'neon-night');
     const textStyle = options.textStyle ?? 'lyric-clean';
     textStyleById(textStyle);
@@ -175,6 +198,9 @@ export function planSongMv(options: SongMvOptions): SongMvPlan {
     return {
         song: options.song,
         fps,
+        ...(options.rationalFps ? { rationalFps: options.rationalFps } : {}),
+        ...(options.compositing ? { compositing: options.compositing } : {}),
+        ...(options.light ? { light: options.light } : {}),
         width: options.width ?? 1920,
         height: options.height ?? 1080,
         palette: palette.id,
@@ -225,9 +251,18 @@ export function compileSongMv(plan: SongMvPlan, options: CompileOptions = {}): F
     const palette = paletteById(plan.palette);
     const grid = planGrid(plan);
     const grainStrength = options.grain ?? 0.06;
-    const film = new Film({ width: plan.width, height: plan.height, fps: plan.fps }).design(paletteDesign(palette));
+    const film = new Film({
+        width: plan.width,
+        height: plan.height,
+        fps: plan.fps,
+        ...(plan.rationalFps ? { rationalFps: plan.rationalFps } : {}),
+        ...(plan.compositing ? { compositing: plan.compositing } : {}),
+        ...(plan.light ? { light: plan.light } : {}),
+    }).design(paletteDesign(palette));
 
-    const fps = plan.fps;
+    // All seconds↔frame math runs on the exact rate, so an NTSC plan never
+    // rounds a lyric or a beat onto the wrong frame.
+    const fps = plan.rationalFps ? plan.rationalFps[0] / plan.rationalFps[1] : plan.fps;
     const songEndFrame = Math.max(1, Math.round(plan.song.durationSeconds * fps));
     const starts = plan.shots.map((shot) => Math.round(shot.start * fps));
     const ends = plan.shots.map((shot) => Math.round(shot.end * fps));
@@ -287,7 +322,7 @@ export function compileSongMv(plan: SongMvPlan, options: CompileOptions = {}): F
         shot.lines.forEach((line, index) => {
             const styleOfLine = line.style ? textStyleById(line.style) : style;
             const karaoke = line.words && line.at !== undefined
-                ? karaokeForWords(line.text, line.words, plan.fps, colorToken('hot'))
+                ? karaokeForWords(line.text, line.words, fps, colorToken('hot'))
                 : undefined;
             // Timed lyrics use absolute song-clock positions. The scene lead
             // only compensates for a transition overlap; it must not move the
@@ -549,7 +584,11 @@ function cameraOf(id: string) {
     };
 }
 
-/** For callers to verify: the beat grid the script actually uses. */
+/** For callers to verify: the beat grid the script actually uses.
+ *
+ *  The accent projection runs in the native core on an integer frame hint, so
+ *  the grid keeps `plan.fps`; the rational base governs the picture and the
+ *  encoded clock, not the beat-grid sampling the core expects. */
 export function planGrid(plan: SongMvPlan): BeatGrid {
     return beatGrid(plan.song.bpm, plan.fps, plan.song.beatOffsetSeconds);
 }

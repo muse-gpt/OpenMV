@@ -101,6 +101,23 @@ test('a reviewed song renders and solos the backing track through the MV package
     }
 });
 
+test('an NTSC plan carries its exact clock and look through to the compiled film', () => {
+    const plan = planSongMv({
+        song: profile(), lines: ['One', 'Two'], fps: 30, rationalFps: [30000, 1001],
+        compositing: 'linear-srgb', light: { elevation: 0.6, intensity: 0.9 },
+    });
+    assert.deepEqual(plan.rationalFps, [30000, 1001]);
+    assert.equal(plan.fps, 30);
+    const film = compileSongMv(JSON.parse(JSON.stringify(plan)));
+    const project = film.toProject();
+    assert.deepEqual(project.rationalFps, [30000, 1001]);
+    assert.equal(project.compositing, 'linear-srgb');
+    assert.deepEqual(project.light, { elevation: 0.6, intensity: 0.9 });
+    assert.throws(() => planSongMv({ song: profile(), fps: 24, rationalFps: [30000, 1001] }), RangeError,
+        '24 vs 29.97 must be refused before a film is built');
+    assert.throws(() => planSongMv({ song: profile(), rationalFps: [30000, 0] }), RangeError);
+});
+
 test('a reused phrase spans a tempo change without moving the picture attack', () => {
     const grid = beatGrid(120, 24);
     const motif = [{ beat: 1, beats: 2, note: 64, instrument: 'keys', offsetMs: 12, attackMs: 25 }] as const;
