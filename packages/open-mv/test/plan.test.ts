@@ -118,6 +118,15 @@ test('an NTSC plan carries its exact clock and look through to the compiled film
     assert.throws(() => planSongMv({ song: profile(), rationalFps: [30000, 0] }), RangeError);
 });
 
+test('a nasal coda on a lyric voice syllable reaches the compiled song', () => {
+    const plan = planSongMv({ song: profile(), lines: ['One'] });
+    const film = compileSongMv(JSON.parse(JSON.stringify(plan)), {
+        voice: { syllables: [{ vowel: 'a', coda: 'ng', pitch: 220, beats: 1 }] },
+    });
+    const voice = film.toProject().audio?.voice;
+    assert.equal(voice?.[0].song.syllables[0].coda, 'ng');
+});
+
 test('a lyric offset shifts every timed line and a retime preserves shot choices', () => {
     const plan = planSongMv({
         song: profile(),

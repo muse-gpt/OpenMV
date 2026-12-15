@@ -8,7 +8,7 @@
  * frame conversion together with the engine.
  */
 import { Film, colorToken, glow, grain, projectAccents, shape, text } from './film/index.js';
-import type { NoteInput, Onset, Vowel } from './film/index.js';
+import type { Coda, NoteInput, Onset, Vowel } from './film/index.js';
 
 import { cameraById, paletteBackground, paletteById, paletteDesign, textStyleById } from './presets.js';
 import type { MvCamera, MvPalette, MvTextStyle } from './presets.js';
@@ -108,9 +108,9 @@ export interface LyricLineInput {
     style?: string;
 }
 
-/** One synthesized vocal phrase (the `media.voice` contract: five vowels × seven onset classes). */
+/** One synthesized vocal phrase (the `media.voice` contract: five vowels × seven onset classes × three nasal codas). */
 export interface LyricVoiceInput {
-    syllables: Array<{ onset?: Onset; vowel: Vowel; pitch: number; beats: number }>;
+    syllables: Array<{ onset?: Onset; vowel: Vowel; coda?: Coda; pitch: number; beats: number }>;
     /** Start time in seconds; defaults to the first lyric line. */
     at?: number;
     volume?: number;
