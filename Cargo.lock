@@ -335,7 +335,7 @@ dependencies = [
 [[package]]
 name = "film-host"
 version = "0.0.1"
-source = "git+https://github.com/muse-gpt/OpenCut.git?rev=6ac9c8c46bd7309028bf348690e3dc66920b0438#6ac9c8c46bd7309028bf348690e3dc66920b0438"
+source = "git+https://github.com/muse-gpt/OpenCut.git?rev=45a4a610c074d1b9873b77433cda6b3c7516f35c#45a4a610c074d1b9873b77433cda6b3c7516f35c"
 dependencies = [
  "media",
  "serde_json",
