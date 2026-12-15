@@ -16,7 +16,7 @@ serde_json = "1"
 serde = { version = "1", features = ["derive"] }
 # Cross-repo git dependencies must pin the full 40-character revision.
 wae = { git = "https://github.com/doki-land/wae-framework.git", rev = "f92f818fde7174154d77a87b55a5e44b367034c9" }
-film-host = { git = "https://github.com/muse-gpt/OpenCut.git", rev = "c407f1d3d214962cc5ce3d54b1d4bfb4f9f57883" }
+film-host = { git = "https://github.com/muse-gpt/OpenCut.git", rev = "6ac9c8c46bd7309028bf348690e3dc66920b0438" }
 # Song analysis and the shared error contract live in the neutral media tree.
 # The revision is pinned to a full 40-character commit so this repo resolves
 # exactly one upstream source.
