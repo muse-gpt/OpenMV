@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { Film, analyzeWav, beatGrid, compileSongMv, instance, lyricMv, planGrid, planSongMv, shape, withShotMedia } from '../dist/index.js';
+import { Film, analyzeWav, beatGrid, compileSongMv, instance, lyricMv, offsetLines, planGrid, planSongMv, shape, shiftSongPlan, withShotMedia } from '../dist/index.js';
 
 test('an artwork edit refreshes its shots and overlap but reuses the unrelated preview', () => {
     const dir = mkdtempSync(join(tmpdir(), 'mv-preview-scope-'));
@@ -116,6 +116,21 @@ test('an NTSC plan carries its exact clock and look through to the compiled film
     assert.throws(() => planSongMv({ song: profile(), fps: 24, rationalFps: [30000, 1001] }), RangeError,
         '24 vs 29.97 must be refused before a film is built');
     assert.throws(() => planSongMv({ song: profile(), rationalFps: [30000, 0] }), RangeError);
+});
+
+test('a lyric offset shifts every timed line and a retime preserves shot choices', () => {
+    const plan = planSongMv({
+        song: profile(),
+        lines: [{ text: 'One', at: 1, end: 2, words: [{ text: 'One', at: 1 }] }, { text: 'Two', at: 5, end: 6 }],
+    });
+    const shifted = shiftSongPlan(plan, 0.5);
+    const firstLine = shifted.shots.flatMap(s => s.lines).find(l => l.text === 'One');
+    assert.equal(firstLine?.at, 1.5);
+    assert.equal(firstLine?.words?.[0]?.at, 1.5);
+    // Per-shot creative choices survive the retime.
+    assert.equal(shifted.shots.length, plan.shots.length);
+    assert.deepEqual(shifted.shots.map(s => s.camera), plan.shots.map(s => s.camera));
+    assert.throws(() => offsetLines([{ text: 'x', at: 0 }], Number.NaN), /finite/);
 });
 
 test('a reused phrase spans a tempo change without moving the picture attack', () => {

@@ -90,6 +90,8 @@ export interface SongMvOptions {
     song: SongProfile;
     /** Lyric lines, distributed across shots in proportion to duration. */
     lines?: Array<string | SongLineInput>;
+    /** Shifts every line and word time in seconds; positive delays the lyrics. */
+    lyricOffset?: number;
     palette?: string;
     /** Fixed camera-move id; defaults to `auto`. */
     camera?: string;
@@ -128,8 +130,11 @@ export function planSongMv(options: SongMvOptions): SongMvPlan {
         throw new Error('planSongMv: the song profile has no sections');
     }
 
-    const lines: SongLineInput[] = (options.lines ?? []).map((line) =>
-        typeof line === 'string' ? { text: line } : { text: line.text, style: line.style, at: line.at, end: line.end, words: line.words },
+    const lines: SongLineInput[] = offsetLines(
+        (options.lines ?? []).map((line) =>
+            typeof line === 'string' ? { text: line } : { text: line.text, style: line.style, at: line.at, end: line.end, words: line.words },
+        ),
+        options.lyricOffset ?? 0,
     );
     for (const [index, line] of lines.entries()) {
         if (line.at !== undefined && (!Number.isFinite(line.at) || line.at < 0)) {
@@ -208,6 +213,109 @@ export function planSongMv(options: SongMvOptions): SongMvPlan {
         textStyle,
         shots,
     };
+}
+
+/** Shifts all absolute line and word times by `offset` seconds. */
+export function offsetLines(lines: SongLineInput[], offset: number): SongLineInput[] {
+    if (!Number.isFinite(offset)) {
+        throw new Error(`lyric offset must be finite, got ${offset}`);
+    }
+    if (offset === 0) {
+        return lines;
+    }
+    return lines.map((line) => ({
+        ...line,
+        ...(line.at === undefined ? {} : { at: line.at + offset }),
+        ...(line.end === undefined ? {} : { end: line.end + offset }),
+        ...(line.words === undefined
+            ? {}
+            : { words: line.words.map((word) => ({ ...word, at: word.at + offset })) }),
+    }));
+}
+
+/**
+ * Retimes a reviewed plan without losing its per-shot creative choices.
+ *
+ * Carried lyrics appear in multiple shots. Recover the distinct source lines
+ * before replanning, materialize plain-text lines onto their current section
+ * grid, then preserve each shot's camera, text style and media assignment over
+ * the rebuilt timing. Reviewed shot ranges, rather than a possibly stale
+ * analyse profile, define the sections used for reassignment.
+ */
+export function shiftSongPlan(plan: SongMvPlan, offset: number): SongMvPlan {
+    const song: SongProfile = {
+        ...plan.song,
+        sections: plan.shots.map((shot) => ({
+            ...shot.section,
+            start: shot.start,
+            end: shot.end,
+        })),
+    };
+    const rebuilt = planSongMv({
+        song,
+        lines: offsetLines(reviewLines(plan), offset),
+        palette: plan.palette,
+        camera: plan.camera,
+        textStyle: plan.textStyle,
+        fps: plan.fps,
+        ...(plan.rationalFps ? { rationalFps: plan.rationalFps } : {}),
+        ...(plan.compositing ? { compositing: plan.compositing } : {}),
+        ...(plan.light ? { light: plan.light } : {}),
+        width: plan.width,
+        height: plan.height,
+    });
+    rebuilt.shots = rebuilt.shots.map((shot, index) => {
+        const reviewed = plan.shots[index];
+        if (!reviewed) {
+            return shot;
+        }
+        return {
+            ...shot,
+            camera: reviewed.camera,
+            textStyle: reviewed.textStyle,
+            media: reviewed.media,
+        };
+    });
+    return rebuilt;
+}
+
+/** Recovers source lines, counting repeated identical lines independently. */
+function reviewLines(plan: SongMvPlan): SongLineInput[] {
+    const unique: SongLineInput[] = [];
+    let previous = new Map<string, number>();
+    for (const shot of plan.shots) {
+        const sectionSeconds = Math.max(0, shot.end - shot.start);
+        const lineSeconds = shot.lines.length > 0 ? sectionSeconds / shot.lines.length : 0;
+        const current = new Map<string, number>();
+        shot.lines.forEach((line, index) => {
+            const timed = line.at === undefined
+                ? { ...line, at: shot.start + index * lineSeconds, end: shot.start + (index + 1) * lineSeconds }
+                : line;
+            const key = reviewLineKey(timed);
+            const carried = timed.at !== undefined
+                && timed.at < shot.start
+                && (previous.get(key) ?? 0) > 0;
+            if (carried) {
+                previous.set(key, previous.get(key)! - 1);
+            }
+            else {
+                unique.push(timed);
+            }
+            current.set(key, (current.get(key) ?? 0) + 1);
+        });
+        previous = current;
+    }
+    return unique.sort((a, b) => (a.at ?? 0) - (b.at ?? 0));
+}
+
+/** `end` is deliberately excluded: a carried line owns one source interval. */
+function reviewLineKey(line: SongLineInput): string {
+    return JSON.stringify([
+        line.text,
+        line.style ?? null,
+        line.at ?? null,
+        line.words?.map((word) => [word.text, word.at]) ?? null,
+    ]);
 }
 
 /** Overlays footage assignments on a reviewed plan without rewriting it. */
