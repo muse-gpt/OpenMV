@@ -177,6 +177,20 @@ test('accent windows preserve song phase and meet at the same frame after hundre
     assert.throws(() => grid.cue(0, { phase: -1 }), RangeError);
     assert.throws(() => grid.cue(1, { tail: 0.001 }), RangeError);
 });
+
+test('a declared rational rate projects beats onto the picture clock', () => {
+    // 1200 beats at 120 BPM is 600 s; 30000/1001 lands on 17982, not 18000.
+    const grid = beatGrid(120, 30, 0, [30000, 1001]);
+    assert.equal(grid.framesOf(1200), 17982);
+    assert.equal(grid.cue(1200).hitFrame, 17982);
+    const song = {
+        bpm: 120, beatsPerBar: 4, durationSeconds: 620, sampleRate: 48000, beatOffsetSeconds: 0,
+        sections: [{ id: 'a', kind: 'verse', start: 0, end: 620, energy: 0.5, bars: 310 }],
+    } as const;
+    const plan = planSongMv({ song, lines: ['One'], fps: 30, rationalFps: [30000, 1001], width: 64, height: 36 });
+    assert.equal(planGrid(plan).cue(1200).hitFrame, 17982);
+    assert.throws(() => beatGrid(120, 24, 0, [30000, 1001]), /disagrees/);
+});
 import { readProfile } from '../dist/cli/sections.js';
 import { readMediaMap } from '../dist/cli/media-map.js';
 import { parseLyrics } from '../dist/cli/lyrics.js';

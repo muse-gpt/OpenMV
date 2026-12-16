@@ -46,8 +46,11 @@ export interface BeatGrid {
     };
 }
 
-/** Builds a beat grid from BPM and frame rate (4/4, four beats per bar). */
-export function beatGrid(bpm: number, fps: number, origin = 0): BeatGrid {
+/** Builds a beat grid from BPM and frame rate (4/4, four beats per bar).
+ *
+ *  `fps` is the integer display hint; a declared rational base governs every
+ *  frame projection so beat cues land on the same clock as cues and narration. */
+export function beatGrid(bpm: number, fps: number, origin = 0, rationalFps?: readonly [number, number]): BeatGrid {
     if (!Number.isFinite(origin) || origin < 0) throw new RangeError('beatGrid: expected a non-negative phase');
     if (!Number.isFinite(bpm) || bpm <= 0) {
         throw new Error(`beatGrid: bpm must be positive, got ${bpm}`);
@@ -55,24 +58,35 @@ export function beatGrid(bpm: number, fps: number, origin = 0): BeatGrid {
     if (!Number.isInteger(fps) || fps <= 0) {
         throw new Error(`beatGrid: fps must be a positive integer, got ${fps}`);
     }
+    let rate = fps;
+    if (rationalFps !== undefined) {
+        const [numerator, denominator] = rationalFps;
+        if (!Number.isInteger(numerator) || !Number.isInteger(denominator) || numerator <= 0 || denominator <= 0) {
+            throw new RangeError(`beatGrid: rationalFps needs positive integer parts, got [${numerator}, ${denominator}]`);
+        }
+        rate = numerator / denominator;
+        if (Math.abs(fps - rate) > 0.5) {
+            throw new RangeError(`beatGrid: fps ${fps} disagrees with the rational time base ${numerator}/${denominator}`);
+        }
+    }
     const beatSeconds = 60 / bpm;
     return {
         phase: origin,
         fps,
         bpm,
         beatSeconds,
-        beatFrames: beatSeconds * fps,
+        beatFrames: beatSeconds * rate,
         barSeconds: beatSeconds * 4,
-        barFrames: beatSeconds * 4 * fps,
+        barFrames: beatSeconds * 4 * rate,
         secondsOf: (beats) => beats * beatSeconds,
-        framesOf: (beats) => Math.round(beats * beatSeconds * fps),
+        framesOf: (beats) => Math.round(beats * beatSeconds * rate),
         phrase(start, notes, { phase = origin, transpose = 0, changes = [] } = {}) {
             if (!Number.isInteger(transpose)) throw new RangeError('transpose must be an integer');
             const bounds = notes.flatMap(({ beat, beats, offsetMs, attackMs }) => {
                 if (!(beats > 0)) throw new RangeError('phrase length must be positive');
                 return [{ beat: start + beat, offsetMs, attackMs }, { beat: start + beat + beats }];
             });
-            const times = projectAccents({ tempo: [{ beat: 0, bpm }, ...changes], fps, phase }, bounds);
+            const times = projectAccents({ tempo: [{ beat: 0, bpm }, ...changes], fps, rationalFps, phase }, bounds);
             return notes.map(({ beat, beats, offsetMs, attackMs, ...voice }, i) => {
                 const { contact, onset } = times[i * 2]!;
                 const duration = times[i * 2 + 1]!.contact - contact;
@@ -87,14 +101,14 @@ export function beatGrid(bpm: number, fps: number, origin = 0): BeatGrid {
             if (![beat, lead, tail, phase].every(Number.isFinite) || lead < 0 || tail <= 0) {
                 throw new RangeError('beatGrid.cue: expected finite times, non-negative lead and positive tail');
             }
-            const frameAt = (b: number) => Math.round((phase + b * beatSeconds) * fps);
+            const frameAt = (b: number) => Math.round((phase + b * beatSeconds) * rate);
             const startFrame = Math.max(0, frameAt(beat - lead));
             const hitFrame = frameAt(beat);
             const endFrame = frameAt(beat + tail);
             if (![startFrame, hitFrame, endFrame].every(Number.isSafeInteger) || hitFrame < 0 || endFrame <= hitFrame) {
                 throw new RangeError('beatGrid.cue: accent must be on the film timeline with at least one frame of release');
             }
-            return { startFrame, hitFrame, endFrame, at: startFrame / fps, hit: hitFrame / fps, dur: (endFrame - startFrame) / fps };
+            return { startFrame, hitFrame, endFrame, at: startFrame / rate, hit: hitFrame / rate, dur: (endFrame - startFrame) / rate };
         },
     };
 }
@@ -124,6 +138,8 @@ export interface LyricMvOptions {
     /** Tempo, default 100 BPM. */
     tempoBpm?: number;
     fps?: number;
+    /** Exact picture rate; beats and cues project through it, not the hint. */
+    rationalFps?: [number, number];
     width?: number;
     height?: number;
     /** Palette id, default `neon-night`. */
@@ -164,7 +180,7 @@ export function lyricMv(options: LyricMvOptions): Film {
     }
     const fps = options.fps ?? 30;
     const bpm = options.tempoBpm ?? 100;
-    const grid = beatGrid(bpm, fps);
+    const grid = beatGrid(bpm, fps, 0, options.rationalFps);
     const palette = paletteById(options.palette ?? 'neon-night');
     const camera = cameraById(options.camera ?? 'push-in');
     const defaultStyle = textStyleById(options.textStyle ?? 'lyric-clean');
@@ -173,7 +189,12 @@ export function lyricMv(options: LyricMvOptions): Film {
         throw new Error(`lyricMv: transitionBeats must be a non-negative finite number, got ${options.transitionBeats}`);
     }
 
-    const film = new Film({ width: options.width ?? 1920, height: options.height ?? 1080, fps }).design(paletteDesign(palette));
+    const film = new Film({
+        width: options.width ?? 1920,
+        height: options.height ?? 1080,
+        fps,
+        ...(options.rationalFps === undefined ? {} : { rationalFps: options.rationalFps }),
+    }).design(paletteDesign(palette));
     let cursor = 0;
     const lineStarts: number[] = [];
     const titleDuration = options.title ? grid.secondsOf(options.titleBeats ?? 4) : 0;

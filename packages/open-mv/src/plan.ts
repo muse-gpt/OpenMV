@@ -697,9 +697,8 @@ function cameraOf(id: string) {
 
 /** For callers to verify: the beat grid the script actually uses.
  *
- *  The accent projection runs in the native core on an integer frame hint, so
- *  the grid keeps `plan.fps`; the rational base governs the picture and the
- *  encoded clock, not the beat-grid sampling the core expects. */
+ *  The grid projects beats through the plan's exact rational rate when one is
+ *  declared, so cue frames agree with subtitle, narration and encode clocks. */
 export function planGrid(plan: SongMvPlan): BeatGrid {
-    return beatGrid(plan.song.bpm, plan.fps, plan.song.beatOffsetSeconds);
+    return beatGrid(plan.song.bpm, plan.fps, plan.song.beatOffsetSeconds, plan.rationalFps);
 }
