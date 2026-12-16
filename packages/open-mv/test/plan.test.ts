@@ -191,6 +191,17 @@ test('a declared rational rate projects beats onto the picture clock', () => {
     assert.equal(planGrid(plan).cue(1200).hitFrame, 17982);
     assert.throws(() => beatGrid(120, 24, 0, [30000, 1001]), /disagrees/);
 });
+
+test('the newest core instruments synthesize through the mv bed', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mv-instruments-'));
+    for (const instrument of ['brass-section', 'reed-pipe', 'fm-bell'] as const) {
+        const film = new Film({ width: 64, height: 36, fps: 30 }).scene({ duration: 1, items: [] });
+        film.audio({ notes: [{ at: 0, instrument, note: 84 }] });
+        const out = join(dir, `${instrument}.wav`);
+        film.renderAudio(out);
+        assert.equal(readFileSync(out).subarray(0, 4).toString('latin1'), 'RIFF', `${instrument} wrote a WAV`);
+    }
+});
 import { readProfile } from '../dist/cli/sections.js';
 import { readMediaMap } from '../dist/cli/media-map.js';
 import { parseLyrics } from '../dist/cli/lyrics.js';
