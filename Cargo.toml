@@ -20,11 +20,11 @@ film-host = { git = "https://github.com/muse-gpt/OpenCut.git", rev = "e6acb91f71
 # Song analysis and the shared error contract live in the neutral media tree.
 # The revision is pinned to a full 40-character commit so this repo resolves
 # exactly one upstream source.
-media-audio = { git = "https://github.com/oovm/boost.rs.git", rev = "06ae3f73eba8ef7b62dcc35a8fabe06d17354b78" }
-media-types = { git = "https://github.com/oovm/boost.rs.git", rev = "06ae3f73eba8ef7b62dcc35a8fabe06d17354b78" }
-media-render = { git = "https://github.com/oovm/boost.rs.git", rev = "06ae3f73eba8ef7b62dcc35a8fabe06d17354b78", default-features = false, features = ["sfx-export"] }
-media-synthesis = { git = "https://github.com/oovm/boost.rs.git", rev = "06ae3f73eba8ef7b62dcc35a8fabe06d17354b78" }
-media-codec = { git = "https://github.com/oovm/boost.rs.git", rev = "06ae3f73eba8ef7b62dcc35a8fabe06d17354b78" }
+media-audio = { git = "https://github.com/oovm/boost.rs.git", rev = "5fd11a5017890669c3884f468d66727915e7e95d" }
+media-types = { git = "https://github.com/oovm/boost.rs.git", rev = "5fd11a5017890669c3884f468d66727915e7e95d" }
+media-render = { git = "https://github.com/oovm/boost.rs.git", rev = "5fd11a5017890669c3884f468d66727915e7e95d", default-features = false, features = ["sfx-export"] }
+media-synthesis = { git = "https://github.com/oovm/boost.rs.git", rev = "5fd11a5017890669c3884f468d66727915e7e95d" }
+media-codec = { git = "https://github.com/oovm/boost.rs.git", rev = "5fd11a5017890669c3884f468d66727915e7e95d" }
 
 [profile.release]
 lto = true
