@@ -30,9 +30,17 @@ export type { SectionKind, SongProfile, SongSection } from './song.js';
 export { compileSongMv, offsetLines, planGrid, planSongMv, shiftSongPlan, withShotMedia } from './plan.js';
 export type { CompileOptions, ShotMedia, SongLineInput, SongMvOptions, SongMvPlan, SongShot } from './plan.js';
 
-import { native } from './native.js';
+import { native, inspectNative } from './native.js';
+import type { BindingReport } from './film/contract.js';
+export type { BindingReport };
+export { native };
 
 /** Native analyser version reported by the binding. */
 export function nativeVersion(): string {
     return native.version();
+}
+
+/** Runtime provenance and contract report for the loaded sidecar. */
+export function nativeInspection(): BindingReport {
+    return inspectNative();
 }

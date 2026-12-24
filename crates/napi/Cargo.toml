@@ -17,3 +17,6 @@ media-audio = { workspace = true }
 media-types = { workspace = true }
 serde_json = { workspace = true }
 wae = { workspace = true }
+
+[build-dependencies]
+serde_json = { workspace = true }
