@@ -5,9 +5,7 @@
 use media_audio::*;
 
 
-    use media_codec::{parse_wav_f32, parse_wav_pcm16, parse_wav_pcm24};
-    use media_types::Error;
-    use serde::{Deserialize, Serialize};
+    use data_binary_wav::write_wav;
 
     /// The locked meter; the public profile reports the same `beats_per_bar`.
     const BEATS_PER_BAR: u32 = 4;
@@ -104,7 +102,7 @@ use media_audio::*;
             })
             .collect();
         let path = std::env::temp_dir().join("media-audio-analysis-click.pcm16.wav");
-        media_codec::write_wav(&path.to_string_lossy(), &pcm, 44_100).expect("write wav");
+        write_wav(&path.to_string_lossy(), &pcm, 44_100).expect("write wav");
         let profile = analyze_wav(&path.to_string_lossy()).expect("analysis succeeds");
         assert_eq!(profile.sample_rate, 44_100);
         assert!((profile.duration_seconds - 4.0).abs() < 0.01, "{}", profile.duration_seconds);

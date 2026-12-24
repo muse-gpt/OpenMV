@@ -5,12 +5,10 @@
 use media_render::*;
 
 
-    use media_codec::{parse_wav_pcm16, write_wav};
+    use data_binary_wav::parse_wav_pcm16;
     use media_synthesis::{
-        DrumPattern, INSTRUMENT_PRESETS, Instrument, InstrumentSpec, instrument_preset, pattern_preset, pattern_presets, render_instrument,
-        render_pattern,
+        INSTRUMENT_PRESETS, Instrument, InstrumentSpec, instrument_preset, pattern_preset, pattern_presets,
     };
-    use media_types::Error;
 
     fn temp_dir(name: &str) -> std::path::PathBuf {
         let mut path = std::env::temp_dir();

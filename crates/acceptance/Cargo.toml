@@ -13,7 +13,7 @@ description = "OpenMV acceptance: song analysis, tempo detection and music deliv
 media-audio = { workspace = true }
 media-render = { workspace = true, default-features = false, features = ["sfx-export"] }
 media-synthesis = { workspace = true }
-media-codec = { workspace = true }
+data-binary-wav = { workspace = true }
 media-types = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
